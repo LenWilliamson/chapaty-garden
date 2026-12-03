@@ -22,13 +22,13 @@ Windows users: Please read the [Windows Users](#windows-users) section before pr
 git clone --depth 1 https://github.com/LenWilliamson/chapaty-garden.git cg
 cd cg
 
-# 2. Check dependencies (Rust + Python)
+# 2. Check dependencies (Rust)
 make doctor
 
-# 3. Compile the project and install visualization dependencies
+# 3. Compile the project
 make setup
 
-# 4. Run the shipped demo agent and generate a tearsheet
+# 4. Run the shipped demo agent and write a tearsheet
 make run
 
 # 5. Open the resulting HTML report
@@ -41,7 +41,6 @@ open chapaty/reports/demo/tearsheet.html        # macOS
 | Tool                         | Installation                                                                                             |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **Rust** (`rustup`, `cargo`) | [rust-lang.org/tools/install](https://www.rust-lang.org/tools/install) (Requires 1.100.0+, Edition 2024) |
-| **Python** (`3.13.1+`)       | [pyenv](https://github.com/pyenv/pyenv#installation) is recommended.                                     |
 | **LLM Environment**          | Claude Code, DeepSeek, Gemini CLI, Aider, Cursor, etc.                                                   |
 
 ## Windows Users
