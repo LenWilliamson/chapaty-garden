@@ -56,7 +56,7 @@ jobs:
       # the template.
       - name: "[5/11] Tearsheet - Check the pages match the chapaty version"
         run: |
-          WANT="$(grep -A1 -x 'name = "chapaty"' Cargo.lock | grep -m1 '^version = ' | cut -d'"' -f2)"
+          WANT="$(awk -F'"' '/^name = "chapaty"$/ { getline; print $2; exit }' Cargo.lock)"
           HAVE="$(cat visualization/CHAPATY_VERSION 2>/dev/null || true)"
           if [ "$WANT" != "$HAVE" ]; then
             echo "::error::The tearsheet pages are for chapaty '${HAVE:-unknown}', but Cargo.lock uses chapaty '$WANT'. Run 'make update' to get matching pages.";

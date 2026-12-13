@@ -1,5 +1,3 @@
-use std::{collections::BTreeSet, sync::Arc};
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::{DateTime, Utc};
@@ -47,38 +45,18 @@ pub struct UsOpenReversalAgent {
 
 impl UsOpenReversalAgent {
     pub async fn env() -> Result<Environment> {
-        let session_cfg = SessionCfg {
-            window: SessionWindow::us_overnight(),
-            price_aggregation: AggregatedPrice::Hlc3,
-        };
-        let m1_query = OhlcvFutureQuery {
-            broker: DataBroker::NinjaTrader,
-            exchange: Some(Exchange::Cme),
-            symbol: Symbol::Future(FutureContract {
-                root: FutureRoot::EminiSp500,
-                month: ContractMonth::December,
-                year: ContractYear::Y6,
-            }),
-            period: Period::Minute(1),
-            batch_size: 1000,
-            indicators: vec![BatchOhlcvIndicator::OvernightRange(session_cfg)],
-        };
-        let allowed_years = (2006..=2026).collect::<BTreeSet<_>>();
-        let filter = FilterConfig {
-            allowed_years: Some(allowed_years),
-            ..FilterConfig::default()
-        };
-        let cfg = EnvConfig::default()
-            .add_ohlcv_future(DataSource::Hosted, m1_query)
-            .with_episode_length(EpisodeLength::Day)
-            .with_filter_config(filter)
-            .with_trade_hint(2);
+        let preset = EnvPreset::NinjaTraderCmeEs61mUsOvernightRange;
+        let file_stem = preset.to_string();
 
-        chapaty::make(cfg)
+        let loc = StorageLocation::HuggingFace { version: None };
+        let cfg = IoConfig::new(loc).with_file_stem(&file_stem);
+
+        chapaty::load(preset, &cfg)
             .await
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         let session_id = OhlcvSessionId {
             parent: ohlcv_id(),
@@ -96,7 +74,9 @@ impl UsOpenReversalAgent {
             trade_qty: 1.0,
             daily_phase: DailyPhase::default(),
             trade_counter: 0,
-            agent_id: AgentIdentifier::Named(Arc::new("UsOpenReversal".to_string())),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("UsOpenReversal").expect("the literal is a valid agent name"),
+            ),
         }
     }
 

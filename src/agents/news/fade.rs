@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::{DateTime, Duration, Utc};
@@ -144,6 +142,7 @@ impl NewsFade {
             .await
             .context("Failed to load trading environment")
     }
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
             economic_cal_id: economic_cal_id(),
@@ -154,7 +153,9 @@ impl NewsFade {
             phase: NewsPhase::default(),
             trade_counter: 0,
             last_processed_news: None,
-            agent_id: AgentIdentifier::Named(Arc::new("NewsFade".to_string())),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("NewsFade").expect("the literal is a valid agent name"),
+            ),
         }
     }
 

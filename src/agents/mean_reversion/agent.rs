@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::{DateTime, Utc};
@@ -50,6 +48,7 @@ impl MeanReversionAgent {
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
             ohlcv_id: ohlcv_id(),
@@ -64,7 +63,9 @@ impl MeanReversionAgent {
             current_atr: None,
             trade_counter: 0,
             last_processed_ts: None,
-            agent_id: AgentIdentifier::Named(Arc::new("MeanReversionAgent".to_string())),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("MeanReversionAgent").expect("the literal is a valid agent name"),
+            ),
         }
     }
 

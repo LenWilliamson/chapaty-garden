@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::Duration;
@@ -75,11 +73,14 @@ impl NewsHybrid {
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
             breakout: NewsBreakout::new(),
             fade: NewsFade::new(),
-            agent_id: AgentIdentifier::Named(Arc::new("NewsHybrid".to_string())),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("NewsHybrid").expect("the literal is a valid agent name"),
+            ),
         }
     }
 
