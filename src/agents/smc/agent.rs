@@ -75,8 +75,8 @@ pub struct FvgAgent {
     #[serde(skip)]
     movement_start_index: usize,
 
-    /// Running maximum of all confirmed bullish BOS/CHoCH pivot prices. Never
-    /// decreases.
+    /// Running maximum of the confirmed bullish BOS/CHoCH pivot prices since
+    /// the last bearish BOS/CHoCH, which clears it.
     #[serde(skip)]
     tp_extremum: Option<Price>,
 
@@ -233,7 +233,7 @@ impl Agent for FvgAgent {
 
         // 22:00 Berlin = 21:00 UTC (CET) / 20:00 UTC (CEST)
         if self.timeout_utc.is_some_and(|timeout| now >= timeout)
-            && self.setup_phase.is_done_for_day()
+            && !self.setup_phase.is_done_for_day()
         {
             return Ok(self.handle_timeout(&obs));
         }
@@ -301,6 +301,10 @@ impl Agent for FvgAgent {
                     Some(curr) if curr.0 >= pivot.price.0 => curr,
                     _ => pivot.price,
                 });
+            } else if is_bos_or_choch {
+                // A bearish structure break ends the swing. A high from before
+                // it must not become a take profit far away from the price.
+                self.tp_extremum = None;
             }
 
             if is_bos_or_choch {

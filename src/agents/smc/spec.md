@@ -28,7 +28,7 @@
 
 - **BOS/CHoCH:** A `PivotType::High` pivot is bullish. The agent only reacts to bullish `BreakOfStructure` (BOS, trend continuation or the first directional break) or `MarketStructureShift` (CHoCH, a reversal of a previously confirmed downtrend) events from the HHLL indicator. Bearish pivots (`PivotType::Low`) still update internal state but never trigger an entry.
 - **Current movement:** The span of M15 candles between the previous BOS/CHoCH and the new one that just fired. Only FVGs created inside this span are eligible for entry.
-- **TP-Extremum:** The running maximum of every confirmed bullish BOS/CHoCH pivot price seen so far in the episode. It only increases and is never reset by a bearish event.
+- **TP-Extremum:** The running maximum of the confirmed bullish BOS/CHoCH pivot prices since the last bearish BOS/CHoCH. It only increases until a bearish BOS/CHoCH clears it. Without this reset an old high would stay the take profit for years. The take profit would then be unreachable, and the trade would never close.
 
 ## 5. Entry Logic (Long-Only)
 
