@@ -12,12 +12,12 @@
 ## 3. Observation Inputs
 
 - **Time:** `obs.market_view.current_timestamp()` to measure elapsed time since the news release and gate the entry window.
-- **Economic Calendar:** `latest_nfp_release(&obs, economic_cal_id)` (in `nfp.rs`) to detect the triggering release and read its `timestamp`. It returns the newest event that is NFP (`news_type == "nfp"`), rated high, and has all three values (`actual`, `forecast`, `previous`). The calendar lists each NFP date more than once, and this keeps the complete row.
+- **Economic Calendar:** `NfpTracker::next_release` (in `nfp.rs`) to detect the triggering release and read its `timestamp`. It returns the newest event that is NFP (`news_type == "nfp"`), rated high, has all three values (`actual`, `forecast`, `previous`), and was not marked handled. The calendar may list an NFP date more than once, and this keeps the complete row. After a search without a hit, the tracker skips the search until another calendar event arrives.
 - **Market Data (news candle):** `obs.market_view.ohlcv().last_event(&ohlcv_id)`, kept only when `candle.open_timestamp == news_event.timestamp`, to capture the candle that frames the breakout range and direction.
 - **Market Data (entry price):** `obs.market_view.try_resolved_close_price(ohlcv_id.symbol)` to test the breakout and price the order.
 - **Portfolio State:** `obs.states.any_active_trade_for_agent(&self.identifier())` to enforce at-most-one open position.
 
-The agent is a two-state machine (`NfpPhase`): `AwaitingNews` -> `PostNews { news_time, news_candle }`, plus `last_processed_news: Option<DateTime<Utc>>` so a given release is never entered twice.
+The agent is a two-state machine (`NfpPhase`): `AwaitingNews` -> `PostNews { news_time, news_candle }`, plus an `NfpTracker`. Its `mark_handled(release)` is an **idempotency check**: the newest NFP release stays the newest until the next NFP date, so the tracker remembers which one was handled and never offers it again.
 
 ## 4. Entry Logic
 
@@ -26,8 +26,7 @@ if an active trade already exists for this agent:
     no_op
 
 # Phase transition
-if phase == AwaitingNews and an NFP release is present:
-    if news.timestamp == last_processed_news:   no_op        # already handled
+if phase == AwaitingNews and an unhandled NFP release is present:
     capture news_candle = the OHLCV candle whose open == news.timestamp
     phase = PostNews { news_time, news_candle }
 
@@ -37,7 +36,7 @@ if phase != PostNews with a Some(news_candle):
 
 time_since_news = now - news_time
 if time_since_news < earliest_entry:        no_op                          # too early
-if time_since_news > latest_entry:          last_processed_news = news_time; reset to AwaitingNews; no_op   # window expired
+if time_since_news > latest_entry:          mark_handled(news_time); reset to AwaitingNews; no_op   # window expired
 
 entry_price = current resolved close
 breakout_up   = entry_price > news_candle.high
@@ -46,10 +45,10 @@ if neither breakout_up nor breakout_down:   no_op                          # pri
 
 # Direction is taken from the NEWS CANDLE BODY, not the breakout side:
 #   Bullish body -> Long, Bearish body -> Short, Doji -> abort
-if news_candle is a Doji:                   last_processed_news = news_time; reset to AwaitingNews; no_op
+if news_candle is a Doji:                   mark_handled(news_time); reset to AwaitingNews; no_op
 
 submit a market OpenCmd (entry_price = None) with the computed SL & TP
-last_processed_news = news_time
+mark_handled(news_time)
 reset phase to AwaitingNews
 ```
 
@@ -82,5 +81,5 @@ Exits are fully delegated to the bracket attached to the `OpenCmd`; there is no 
 
 - Trades a **fixed quantity of `1.0`** contract. Risk-based position sizing is out of scope.
 - **One position at a time** — new signals are ignored while a trade is live.
-- Only the **most recent** NFP release is considered each step, and each release is handled at most once (guarded by `last_processed_news`).
+- Only the **most recent** NFP release is considered each step, and each release is handled at most once (guarded by the `NfpTracker`).
 - The entry-price lookup uses `?`, so a missing resolved price propagates an error rather than yielding `no_op`. This is acceptable here because the entry window only opens minutes after a release, by which time the 1-minute stream has resolved. The implementation is treated as fixed and must not change.

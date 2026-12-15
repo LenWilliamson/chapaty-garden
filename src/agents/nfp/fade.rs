@@ -1,11 +1,11 @@
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
-use chrono::{DateTime, Duration, Utc};
+use chrono::Duration;
 use itertools::iproduct;
 use serde::Serialize;
 use serde_with::{DurationSeconds, serde_as};
 
-use crate::agents::nfp::{NfpPhase, latest_nfp_release};
+use crate::agents::nfp::{NfpPhase, NfpTracker};
 
 /// Fades the move after each Non-Farm Payrolls (NFP) release: enters against
 /// the news candle and targets part of the reversal. Other releases are ignored.
@@ -124,9 +124,9 @@ pub struct NfpFade {
     #[serde(skip)]
     trade_counter: i64,
 
-    ///Track the last news we already handled to prevent re-entry
+    /// Remembers which NFP release was handled, so none is traded twice.
     #[serde(skip)]
-    last_processed_news: Option<DateTime<Utc>>,
+    nfp_tracker: NfpTracker,
 
     #[serde(skip)]
     agent_id: AgentIdentifier,
@@ -154,7 +154,7 @@ impl NfpFade {
             risk_reward_ratio: 0.276,
             phase: NfpPhase::default(),
             trade_counter: 0,
-            last_processed_news: None,
+            nfp_tracker: NfpTracker::default(),
             agent_id: AgentIdentifier::Custom(
                 AgentName::new("NfpFade").expect("the literal is a valid agent name"),
             ),
@@ -236,7 +236,7 @@ impl Agent for NfpFade {
     fn reset(&mut self) {
         self.phase = NfpPhase::AwaitingNews;
         self.trade_counter = 0;
-        self.last_processed_news = None;
+        self.nfp_tracker = NfpTracker::default();
     }
 
     fn act(&mut self, obs: Observation) -> ChapatyResult<Actions> {
@@ -249,13 +249,8 @@ impl Agent for NfpFade {
 
         // === 1. Update Phase ===
         if self.phase.is_awaiting_news()
-            && let Some(news_event) = latest_nfp_release(&obs, self.economic_cal_id)
+            && let Some(news_event) = self.nfp_tracker.next_release(&obs, self.economic_cal_id)
         {
-            // Check if we already processed this specific event
-            if Some(news_event.timestamp) == self.last_processed_news {
-                return Ok(Actions::no_op());
-            }
-
             let news_candle = obs
                 .market_view
                 .ohlcv()
@@ -290,7 +285,7 @@ impl Agent for NfpFade {
         let Some(tp_target) = self.take_profit_target(&candle) else {
             // Invalid candle (Doji) -> Mark news as processed so we don't
             // retry forever
-            self.last_processed_news = Some(news_time);
+            self.nfp_tracker.mark_handled(news_time);
             self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
@@ -313,7 +308,7 @@ impl Agent for NfpFade {
         };
 
         // Mark this news event as processed
-        self.last_processed_news = Some(news_time);
+        self.nfp_tracker.mark_handled(news_time);
         self.phase = NfpPhase::AwaitingNews;
 
         Ok(Actions::from((self.ohlcv_id.into(), Action::Open(cmd))))

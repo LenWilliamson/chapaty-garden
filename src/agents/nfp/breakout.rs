@@ -1,11 +1,11 @@
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
-use chrono::{DateTime, Duration, Utc};
+use chrono::Duration;
 use itertools::iproduct;
 use serde::Serialize;
 use serde_with::{DurationSeconds, serde_as};
 
-use crate::agents::nfp::{NfpPhase, latest_nfp_release};
+use crate::agents::nfp::{NfpPhase, NfpTracker};
 
 /// Follows the move after each Non-Farm Payrolls (NFP) release: enters in the
 /// direction of the news candle once price breaks out of its range. Other
@@ -119,9 +119,9 @@ pub struct NfpBreakout {
     #[serde(skip)]
     trade_counter: i64,
 
-    /// The last release this agent handled, so it never trades one twice.
+    /// Remembers which NFP release was handled, so none is traded twice.
     #[serde(skip)]
-    last_processed_news: Option<DateTime<Utc>>,
+    nfp_tracker: NfpTracker,
 
     #[serde(skip)]
     agent_id: AgentIdentifier,
@@ -151,7 +151,7 @@ impl NfpBreakout {
             risk_reward_ratio: 0.726,
             phase: NfpPhase::default(),
             trade_counter: 0,
-            last_processed_news: None,
+            nfp_tracker: NfpTracker::default(),
             agent_id: AgentIdentifier::Custom(
                 AgentName::new("NfpBreakout").expect("the literal is a valid agent name"),
             ),
@@ -240,7 +240,7 @@ impl Agent for NfpBreakout {
     fn reset(&mut self) {
         self.phase = NfpPhase::AwaitingNews;
         self.trade_counter = 0;
-        self.last_processed_news = None;
+        self.nfp_tracker = NfpTracker::default();
     }
 
     fn act(&mut self, obs: Observation) -> ChapatyResult<Actions> {
@@ -256,12 +256,8 @@ impl Agent for NfpBreakout {
 
         // === 1. Update phase ===
         if self.phase.is_awaiting_news()
-            && let Some(news_event) = latest_nfp_release(&obs, economic_cal_id)
+            && let Some(news_event) = self.nfp_tracker.next_release(&obs, economic_cal_id)
         {
-            if Some(news_event.timestamp) == self.last_processed_news {
-                return Ok(Actions::no_op());
-            }
-
             let news_candle_candidate = obs
                 .market_view
                 .ohlcv()
@@ -290,7 +286,7 @@ impl Agent for NfpBreakout {
             return Ok(Actions::no_op());
         }
         if time_since_news > self.latest_entry {
-            self.last_processed_news = Some(news_time);
+            self.nfp_tracker.mark_handled(news_time);
             self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         }
@@ -305,7 +301,7 @@ impl Agent for NfpBreakout {
         }
 
         let Some(sl_target) = self.stop_loss_target(&candle) else {
-            self.last_processed_news = Some(news_time);
+            self.nfp_tracker.mark_handled(news_time);
             self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
@@ -335,7 +331,7 @@ impl Agent for NfpBreakout {
             take_profit: Some(sl_target.take_profit_price(entry_price, self.risk_reward_ratio)),
         };
 
-        self.last_processed_news = Some(news_time);
+        self.nfp_tracker.mark_handled(news_time);
         self.phase = NfpPhase::AwaitingNews;
 
         let market_id: MarketId = ohlcv_id.into();

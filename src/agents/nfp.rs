@@ -30,24 +30,55 @@ impl NfpPhase {
     }
 }
 
-/// The most recent NFP release the agent can see.
+/// Finds the NFP releases an agent has not handled yet.
 ///
-/// The calendar may lists every NFP date more than once, so a release only counts
+/// The calendar may list an NFP date more than once, so a release only counts
 /// when it is rated high and carries all three values: actual, forecast and
-/// previous. The caller still has to remember which release it handled, since
-/// the same one stays the latest until the next NFP date.
-fn latest_nfp_release<'a>(
-    obs: &'a Observation,
-    id: EconomicCalendarId,
-) -> Option<&'a EconomicEvent> {
-    obs.market_view
-        .economic_calendar()
-        .rev_iter(&id)?
-        .find(|event| {
-            event.news_type.as_deref() == Some("nfp")
-                && event.economic_impact == EconomicEventImpact::High
-                && event.actual.is_some()
-                && event.forecast.is_some()
-                && event.previous.is_some()
-        })
+/// previous.
+///
+/// `handled` is an idempotency check. The newest release stays the newest until
+/// the next NFP date, so without it the agent could trade the same release
+/// again. The tracker also remembers the calendar state it searched without
+/// finding anything new, and skips the search until another event arrives.
+#[derive(Debug, Clone, Default)]
+struct NfpTracker {
+    handled: Option<DateTime<Utc>>,
+    searched_up_to: Option<DateTime<Utc>>,
+}
+
+impl NfpTracker {
+    /// The newest NFP release that was not marked as handled.
+    fn next_release<'a>(
+        &mut self,
+        obs: &'a Observation,
+        id: EconomicCalendarId,
+    ) -> Option<&'a EconomicEvent> {
+        let calendar = obs.market_view.economic_calendar();
+        let newest = calendar.last_event(&id).map(|event| event.timestamp);
+        if newest == self.searched_up_to {
+            return None;
+        }
+
+        let release = calendar
+            .rev_iter(&id)?
+            .find(|event| is_complete_nfp(event))
+            .filter(|event| Some(event.timestamp) != self.handled);
+        if release.is_none() {
+            self.searched_up_to = newest;
+        }
+        release
+    }
+
+    /// Never offer this release again.
+    const fn mark_handled(&mut self, release: DateTime<Utc>) {
+        self.handled = Some(release);
+    }
+}
+
+fn is_complete_nfp(event: &EconomicEvent) -> bool {
+    event.news_type.as_deref() == Some("nfp")
+        && event.economic_impact == EconomicEventImpact::High
+        && event.actual.is_some()
+        && event.forecast.is_some()
+        && event.previous.is_some()
 }

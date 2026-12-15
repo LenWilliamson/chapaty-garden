@@ -12,12 +12,12 @@
 ## 3. Observation Inputs
 
 - **Time:** `obs.market_view.current_timestamp()` to test whether `wait_duration` has elapsed since the release.
-- **Economic Calendar:** `latest_nfp_release(&obs, economic_cal_id)` (in `nfp.rs`) to detect the triggering release and read its `timestamp`. It returns the newest event that is NFP (`news_type == "nfp"`), rated high, and has all three values (`actual`, `forecast`, `previous`). The calendar lists each NFP date more than once, and this keeps the complete row.
+- **Economic Calendar:** `NfpTracker::next_release` (in `nfp.rs`) to detect the triggering release and read its `timestamp`. It returns the newest event that is NFP (`news_type == "nfp"`), rated high, has all three values (`actual`, `forecast`, `previous`), and was not marked handled. The calendar may list an NFP date more than once, and this keeps the complete row. After a search without a hit, the tracker skips the search until another calendar event arrives.
 - **Market Data (news candle):** `obs.market_view.ohlcv().last_event(&ohlcv_id)`, kept only when `candle.open_timestamp == news_event.timestamp`, to derive the fade direction and the take-profit anchor.
 - **Market Data (entry price):** `obs.market_view.try_resolved_close_price(ohlcv_id.symbol)` to price the stop-loss and submit the order.
 - **Portfolio State:** `obs.states.any_active_trade_for_agent(&self.identifier())` to enforce at-most-one open position.
 
-State: `NfpPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus `last_processed_news: Option<DateTime<Utc>>` so a given release is never entered twice.
+State: `NfpPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus an `NfpTracker`. Its `mark_handled(release)` is an **idempotency check**: the newest NFP release stays the newest until the next NFP date, so the tracker remembers which one was handled and never offers it again.
 
 ## 4. Entry Logic
 
@@ -26,8 +26,7 @@ if an active trade already exists for this agent:
     no_op
 
 # Phase transition
-if phase == AwaitingNews and an NFP release is present:
-    if news.timestamp == last_processed_news:   no_op        # already handled
+if phase == AwaitingNews and an unhandled NFP release is present:
     capture news_candle = the OHLCV candle whose open == news.timestamp
     phase = PostNews { news_time, news_candle }
 
@@ -40,12 +39,12 @@ if now < news_time + wait_duration:             no_op        # still waiting
 # Direction FADES the news candle body:
 #   Bearish body -> Long, Bullish body -> Short, Doji -> abort
 if news_candle is a Doji:
-    last_processed_news = news_time             # never retry this release
+    mark_handled(news_time)          # never retry this release
     phase = AwaitingNews; no_op
 
 entry = current resolved close
 submit a market OpenCmd (entry_price = None) with the computed TP & SL
-last_processed_news = news_time
+mark_handled(news_time)
 phase = AwaitingNews
 ```
 
@@ -76,5 +75,5 @@ Exits are delegated to the bracket on the `OpenCmd`; `act` never closes a positi
 ## 7. Assumptions / Out of Scope
 
 - Trades a **fixed quantity of `1.0`** contract. Risk-based position sizing is out of scope.
-- **One position at a time**, and **one trade per NFP release** (guarded by `last_processed_news`).
+- **One position at a time**, and **one trade per NFP release** (guarded by the `NfpTracker`).
 - The entry-price lookup uses `?`, so a missing resolved price propagates an error rather than yielding `no_op`. By the time `wait_duration` has elapsed the 1-minute stream has resolved, so this is acceptable. The implementation is treated as fixed and must not change.
