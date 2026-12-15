@@ -38,3 +38,13 @@
 
 - **Hard time exit (trade):** The maximum holding duration of an active trade is **exactly 30 minutes**. If neither the TP nor the SL has been reached once these 30 minutes elapse, the position is immediately closed in full via a market order.
 - **Session end (cancel all):** The trading session ends at **exactly 16:00 (NY time)**. Any untouched limit orders still resting in the market at that point are cancelled without replacement.
+
+## 8. Parameters and Grid
+
+The values above are the defaults of `UsOpenReversalAgent::new()`, used for the baseline backtest.
+
+| Field           | Default | Grid                 |
+| --------------- | ------- | -------------------- |
+| `sl_ticks`      | `10`    | `[10, 15, ..., 50]`  |
+| `tp_ticks`      | `20`    | `[20, 25, ..., 100]` |
+| `max_hold_mins` | `30`    | `[30, 35, ..., 90]`  |

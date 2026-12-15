@@ -28,7 +28,7 @@
 
 - **BOS/CHoCH:** A `PivotType::High` pivot is bullish. The agent only reacts to bullish `BreakOfStructure` (BOS, trend continuation or the first directional break) or `MarketStructureShift` (CHoCH, a reversal of a previously confirmed downtrend) events from the HHLL indicator. Bearish pivots (`PivotType::Low`) still update internal state but never trigger an entry.
 - **Current movement:** The span of M15 candles between the previous BOS/CHoCH and the new one that just fired. Only FVGs created inside this span are eligible for entry.
-- **TP-Extremum:** The running maximum of every confirmed bullish BOS/CHoCH pivot price seen so far in the episode. It only increases and is never reset by a bearish event.
+- **TP-Extremum:** The running maximum of the confirmed bullish BOS/CHoCH pivot prices since the last bearish BOS/CHoCH. It only increases until a bearish BOS/CHoCH clears it. Without this reset an old high would stay the take profit for years. The take profit would then be unreachable, and the trade would never close.
 
 ## 5. Entry Logic (Long-Only)
 
@@ -53,13 +53,11 @@
 
 ## 7. Parameters
 
-| Parameter            | Meaning                                                                                 | Default | Grid                    |
-| -------------------- | --------------------------------------------------------------------------------------- | ------- | ----------------------- |
-| `zig_zag_bars`       | Bars on each side of a pivot for the HHLL zig zag. More bars give fewer, bigger pivots. | `1`     | `[1, 2, ..., 5]`        |
-| `entry_fraction`     | Where the limit order sits in the selected FVG. `0.0` is the bottom, `1.0` is the top.  | `0.5`   | `[0.0, 0.25, ..., 1.0]` |
-| `sl_bars_before_gap` | Bars before the FVG's creation bar for the stop loss reference candle.                  | `3`     | `[2, 3, 4, 5]`          |
-| `sl_tick_buffer`     | Ticks below the reference candle's low for the stop loss.                               | `1`     | `[0, 1, 2, 5, 10]`      |
-
-The baseline grid has `5 * 5 * 4 * 5 = 500` combinations. The end value of a `GridAxis` is inclusive, so `entry_fraction` is built from `0.0` to `1.0` with step `0.25`.
+| Parameter            | Meaning                                                                                 | Default | Grid                   |
+| -------------------- | --------------------------------------------------------------------------------------- | ------- | ---------------------- |
+| `zig_zag_bars`       | Bars on each side of a pivot for the HHLL zig zag. More bars give fewer, bigger pivots. | `1`     | `[1, 2, ..., 5]`       |
+| `entry_fraction`     | Where the limit order sits in the selected FVG. `0.0` is the bottom, `1.0` is the top.  | `0.5`   | `[0.0, 0.1, ..., 1.0]` |
+| `sl_bars_before_gap` | Bars before the FVG's creation bar for the stop loss reference candle.                  | `3`     | `[2, 3, 4, 5]`         |
+| `sl_tick_buffer`     | Ticks below the reference candle's low for the stop loss.                               | `1`     | `[0, 1, 2, 5, 10]`     |
 
 Not swept: the position size (`1.0` contract) and the daily timeout hour (22:00 Berlin).

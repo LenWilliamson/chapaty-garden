@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::{DateTime, Utc};
@@ -50,6 +48,7 @@ impl MeanReversionAgent {
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
             ohlcv_id: ohlcv_id(),
@@ -64,7 +63,9 @@ impl MeanReversionAgent {
             current_atr: None,
             trade_counter: 0,
             last_processed_ts: None,
-            agent_id: AgentIdentifier::Named(Arc::new("MeanReversionAgent".to_string())),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("MeanReversionAgent").expect("the literal is a valid agent name"),
+            ),
         }
     }
 
@@ -253,11 +254,11 @@ pub struct MeanReversionAgentGrid {
 impl MeanReversionAgentGrid {
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            streak_days: (2..=5).collect(),
-            range_lookback: (3..=12).collect(),
-            sma_period: (10..=200).step_by(10).collect(),
-            atr_period: (5..=30).step_by(5).collect(),
-            atr_mult: GridAxis::new("0.0", "1.0", "0.05")?,
+            streak_days: (2..=4).collect(),
+            range_lookback: vec![3, 5, 7, 10],
+            sma_period: vec![20, 50, 100, 150, 200],
+            atr_period: vec![7, 14, 21],
+            atr_mult: GridAxis::new("0.0", "0.6", "0.1")?,
         })
     }
 

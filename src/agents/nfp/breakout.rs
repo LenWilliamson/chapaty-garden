@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::Duration;
@@ -7,11 +5,14 @@ use itertools::iproduct;
 use serde::Serialize;
 use serde_with::{DurationSeconds, serde_as};
 
-use crate::agents::news::NewsPhase;
+use crate::agents::nfp::{NfpPhase, NfpTracker};
 
+/// Follows the move after each Non-Farm Payrolls (NFP) release: enters in the
+/// direction of the news candle once price breaks out of its range. Other
+/// releases are ignored.
 #[serde_as]
 #[derive(Debug, Clone, Serialize)]
-pub struct NewsBreakout {
+pub struct NfpBreakout {
     #[serde(skip)]
     economic_cal_id: EconomicCalendarId,
     #[serde(skip)]
@@ -113,18 +114,22 @@ pub struct NewsBreakout {
 
     // === Internal only ===
     #[serde(skip)]
-    phase: NewsPhase,
+    phase: NfpPhase,
 
     #[serde(skip)]
     trade_counter: i64,
+
+    /// Remembers which NFP release was handled, so none is traded twice.
+    #[serde(skip)]
+    nfp_tracker: NfpTracker,
 
     #[serde(skip)]
     agent_id: AgentIdentifier,
 }
 
-impl NewsBreakout {
+impl NfpBreakout {
     pub async fn env() -> Result<Environment> {
-        let preset = EnvPreset::NinjaTraderCme6eu61mUsEmpHighEventsOnly;
+        let preset = EnvPreset::NinjaTraderCme6e1mUsEmpHighEventsOnly;
         let file_stem = preset.to_string();
 
         let loc = StorageLocation::HuggingFace { version: None };
@@ -135,6 +140,7 @@ impl NewsBreakout {
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
             economic_cal_id: economic_cal_id(),
@@ -143,14 +149,27 @@ impl NewsBreakout {
             latest_entry: Duration::seconds(3000),
             stop_loss_risk_factor: 0.89,
             risk_reward_ratio: 0.726,
-            phase: NewsPhase::default(),
+            phase: NfpPhase::default(),
             trade_counter: 0,
-            agent_id: AgentIdentifier::Named(Arc::new("NewsBreakout".to_string())),
+            nfp_tracker: NfpTracker::default(),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("NfpBreakout").expect("the literal is a valid agent name"),
+            ),
         }
     }
 
     pub const fn ohlcv_id(&self) -> OhlcvId {
         self.ohlcv_id
+    }
+
+    pub fn with_period(self, period: Period) -> Self {
+        Self {
+            ohlcv_id: OhlcvId {
+                period,
+                ..self.ohlcv_id
+            },
+            ..self
+        }
     }
 
     pub fn with_earliest_entry_candle(self, duration: Duration) -> Self {
@@ -187,7 +206,7 @@ impl NewsBreakout {
     }
 }
 
-impl NewsBreakout {
+impl NfpBreakout {
     /// Computes the **stop-loss target** for following a news candle.
     ///
     /// This includes both the stop-loss **price** and the **trade type**,
@@ -223,14 +242,15 @@ impl NewsBreakout {
     }
 }
 
-impl Agent for NewsBreakout {
+impl Agent for NfpBreakout {
     fn identifier(&self) -> AgentIdentifier {
         self.agent_id.clone()
     }
 
     fn reset(&mut self) {
-        self.phase = NewsPhase::AwaitingNews;
+        self.phase = NfpPhase::AwaitingNews;
         self.trade_counter = 0;
+        self.nfp_tracker = NfpTracker::default();
     }
 
     fn act(&mut self, obs: Observation) -> ChapatyResult<Actions> {
@@ -246,10 +266,7 @@ impl Agent for NewsBreakout {
 
         // === 1. Update phase ===
         if self.phase.is_awaiting_news()
-            && let Some(news_event) = obs
-                .market_view
-                .economic_calendar()
-                .last_event(&economic_cal_id)
+            && let Some(news_event) = self.nfp_tracker.next_release(&obs, economic_cal_id)
         {
             let news_candle_candidate = obs
                 .market_view
@@ -257,19 +274,19 @@ impl Agent for NewsBreakout {
                 .last_event(&ohlcv_id)
                 .filter(|candle| candle.open_timestamp == news_event.timestamp)
                 .copied();
-            self.phase = NewsPhase::PostNews {
+            self.phase = NfpPhase::PostNews {
                 news_time: news_event.timestamp,
                 news_candle: news_candle_candidate,
             };
         }
 
         // === 2. Decide action ==
-        let NewsPhase::PostNews {
+        let NfpPhase::PostNews {
             news_time,
             news_candle: Some(candle),
         } = self.phase
         else {
-            self.phase = NewsPhase::AwaitingNews;
+            self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
 
@@ -279,7 +296,8 @@ impl Agent for NewsBreakout {
             return Ok(Actions::no_op());
         }
         if time_since_news > self.latest_entry {
-            self.phase = NewsPhase::AwaitingNews;
+            self.nfp_tracker.mark_handled(news_time);
+            self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         }
 
@@ -293,7 +311,8 @@ impl Agent for NewsBreakout {
         }
 
         let Some(sl_target) = self.stop_loss_target(&candle) else {
-            self.phase = NewsPhase::AwaitingNews;
+            self.nfp_tracker.mark_handled(news_time);
+            self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
 
@@ -322,7 +341,8 @@ impl Agent for NewsBreakout {
             take_profit: Some(sl_target.take_profit_price(entry_price, self.risk_reward_ratio)),
         };
 
-        self.phase = NewsPhase::AwaitingNews;
+        self.nfp_tracker.mark_handled(news_time);
+        self.phase = NfpPhase::AwaitingNews;
 
         let market_id: MarketId = ohlcv_id.into();
         Ok(Actions::from((market_id, Action::Open(cmd))))
@@ -373,21 +393,20 @@ impl StopLossTarget {
 // Grid Generator
 // ================================================================================================
 
-pub struct NewsBreakoutGrid {
-    earliest_entry: (Duration, Duration),
-    latest_entry: (Duration, Duration),
+pub struct NfpBreakoutGrid {
+    earliest_entry: Vec<i64>,
+    latest_entry: Vec<i64>,
     stop_loss_risk_factor: GridAxis,
     risk_reward_ratio: GridAxis,
 }
 
-impl NewsBreakoutGrid {
-    /// Creates a grid generator with a default "Baseline" search space.
+impl NfpBreakoutGrid {
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            earliest_entry: (Duration::minutes(1), Duration::minutes(6)),
-            latest_entry: (Duration::minutes(20), Duration::minutes(28)),
-            stop_loss_risk_factor: GridAxis::new("0.5", "1.5", "0.1")?,
-            risk_reward_ratio: GridAxis::new("0.1", "2.6", "0.1")?,
+            earliest_entry: (7..=12).collect(),
+            latest_entry: (20..=50).step_by(5).collect(),
+            stop_loss_risk_factor: GridAxis::new("0.5", "1.3", "0.2")?,
+            risk_reward_ratio: GridAxis::new("0.4", "1.0", "0.1")?,
         })
     }
 
@@ -395,19 +414,20 @@ impl NewsBreakoutGrid {
         clippy::expect_used,
         reason = "risk_reward_ratio grid axis is always > 0.0 by construction"
     )]
-    pub fn build(self) -> Vec<(usize, NewsBreakout)> {
-        let (start_earliest, end_earliest) = self.earliest_entry;
-        let (start_latest, end_latest) = self.latest_entry;
-
+    pub fn build(self) -> Vec<(usize, NfpBreakout)> {
         // === Generate Axes ===
         let stop_loss_risk_factors = self.stop_loss_risk_factor.generate();
         let risk_reward_ratios = self.risk_reward_ratio.generate();
 
-        let earliest_entries = (start_earliest.num_minutes()..end_earliest.num_minutes())
+        let earliest_entries = self
+            .earliest_entry
+            .into_iter()
             .map(Duration::minutes)
             .collect::<Vec<_>>();
 
-        let latest_entries = (start_latest.num_minutes()..end_latest.num_minutes())
+        let latest_entries = self
+            .latest_entry
+            .into_iter()
             .map(Duration::minutes)
             .collect::<Vec<_>>();
 
@@ -423,7 +443,7 @@ impl NewsBreakoutGrid {
         .map(|(uid, (rrr, slrf, latest, earliest))| {
             (
                 uid,
-                NewsBreakout::new()
+                NfpBreakout::new()
                     .with_earliest_entry_candle(earliest)
                     .with_latest_entry_candle(latest)
                     .with_stop_loss_risk_factor(slrf)

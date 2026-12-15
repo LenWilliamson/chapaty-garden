@@ -2,7 +2,7 @@ use std::{path::Path, sync::LazyLock};
 
 use anyhow::Result;
 use chapaty::prelude::*;
-use rand::seq::SliceRandom;
+use rand::{SeedableRng, rngs::StdRng, seq::SliceRandom};
 use serde::Serialize;
 use strum::{AsRefStr, Display, EnumString};
 
@@ -10,9 +10,7 @@ use crate::{
     agents::{
         demo::{DemoAgent, DemoAgentGrid},
         mean_reversion::{MeanReversionAgent, MeanReversionAgentGrid},
-        news::{
-            NewsBreakout, NewsBreakoutGrid, NewsFade, NewsFadeGrid, NewsHybrid, NewsHybridGrid,
-        },
+        nfp::{NfpBreakout, NfpBreakoutGrid, NfpFade, NfpFadeGrid, NfpHybrid, NfpHybridGrid},
         overnight::{UsOpenReversalAgent, UsOpenReversalAgentGrid},
         scalping::{ScalpingAgent, ScalpingAgentGrid},
         smc::{FvgAgent, FvgAgentGrid},
@@ -32,6 +30,10 @@ static GRID_SEARCH_LIMIT: LazyLock<usize> = LazyLock::new(|| {
         .unwrap_or(1000)
 });
 
+/// Fixed seed for picking the agents, so the same run always picks the same
+/// agents from a grid that is larger than `GRID_SEARCH_LIMIT`.
+const GRID_SEARCH_SEED: u64 = 2;
+
 /// Local root directory for all generated reports.
 static RESULTS_LOCAL_DIR: &str = "chapaty/reports";
 
@@ -46,9 +48,9 @@ const ACTIVE_AGENT: ActiveAgent = ActiveAgent::Demo;
 #[strum(serialize_all = "lowercase")]
 enum ActiveAgent {
     Demo,
-    NewsBreakout,
-    NewsFade,
-    NewsHybrid,
+    NfpBreakout,
+    NfpFade,
+    NfpHybrid,
     FairValueGap,
     Overnight,
     Scalping,
@@ -76,27 +78,27 @@ async fn run() -> Result<()> {
             )
             .await
         }
-        ActiveAgent::NewsBreakout => {
+        ActiveAgent::NfpBreakout => {
             backtest(
-                &mut NewsBreakout::env().await?,
-                NewsBreakout::new(),
-                NewsBreakoutGrid::baseline()?.build(),
+                &mut NfpBreakout::env().await?,
+                NfpBreakout::new(),
+                NfpBreakoutGrid::baseline()?.build(),
             )
             .await
         }
-        ActiveAgent::NewsFade => {
+        ActiveAgent::NfpFade => {
             backtest(
-                &mut NewsFade::env().await?,
-                NewsFade::new(),
-                NewsFadeGrid::baseline()?.build(),
+                &mut NfpFade::env().await?,
+                NfpFade::new(),
+                NfpFadeGrid::baseline()?.build(),
             )
             .await
         }
-        ActiveAgent::NewsHybrid => {
+        ActiveAgent::NfpHybrid => {
             backtest(
-                &mut NewsHybrid::env().await?,
-                NewsHybrid::new(),
-                NewsHybridGrid::baseline()?.build(),
+                &mut NfpHybrid::env().await?,
+                NfpHybrid::new(),
+                NfpHybridGrid::baseline()?.build(),
             )
             .await
         }
@@ -210,7 +212,7 @@ where
 }
 
 fn subset<T>(mut agents: Vec<(usize, T)>) -> Vec<(usize, T)> {
-    agents.shuffle(&mut rand::rng());
+    agents.shuffle(&mut StdRng::seed_from_u64(GRID_SEARCH_SEED));
     agents.truncate(*GRID_SEARCH_LIMIT);
     agents
 }

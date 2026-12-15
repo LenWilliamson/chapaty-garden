@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::{DateTime, Utc};
@@ -153,6 +151,7 @@ impl ScalpingAgent {
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         let vwap_window = 60;
         let inner_dev_mult = 2.0;
@@ -181,7 +180,9 @@ impl ScalpingAgent {
             cooldown_remaining: 0,
             trade_counter: 0,
             last_processed_ts: None,
-            agent_id: AgentIdentifier::Named(Arc::new("ScalpingAgent".to_string())),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("ScalpingAgent").expect("the literal is a valid agent name"),
+            ),
         }
     }
 
@@ -610,27 +611,18 @@ pub struct ScalpingAgentGrid {
 }
 
 impl ScalpingAgentGrid {
-    /// A search space of roughly 93 thousand agents. The end value of every
-    /// `GridAxis` is inclusive, so 3 axes have 4 values (`inner_dev_mult`,
-    /// `outer_dev_mult`, `stop_loss_pct`), 6 axes have 3 values and 1 axis has
-    /// 2 values, `4^3 * 3^6 * 2 = 93312` combinations. The two filters below
-    /// (`outer_dev_mult` bigger than `inner_dev_mult`, `rsi_upper` bigger
-    /// than `rsi_lower`) never reject any of them, since the ranges chosen
-    /// here do not overlap, so `build()` returns exactly that many agents.
-    /// A full run on this strategy's 2017-to-today dataset takes roughly 8
-    /// hours.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
             vwap_window: vec![50, 60, 70],
-            inner_dev_mult: GridAxis::new("1.75", "2.5", "0.25")?,
-            outer_dev_mult: GridAxis::new("2.75", "3.5", "0.25")?,
+            inner_dev_mult: GridAxis::new("1.75", "2.25", "0.25")?,
+            outer_dev_mult: GridAxis::new("2.75", "3.25", "0.25")?,
             rsi_length: vec![4, 5, 6],
-            rsi_lower: GridAxis::new("25", "35", "5")?,
-            rsi_upper: GridAxis::new("70", "80", "5")?,
-            stop_loss_pct: GridAxis::new("0.004", "0.010", "0.002")?,
+            rsi_lower: GridAxis::new("30", "30", "5")?,
+            rsi_upper: GridAxis::new("70", "70", "5")?,
+            stop_loss_pct: GridAxis::new("0.004", "0.008", "0.002")?,
             take_profit_pct: GridAxis::new("0.004", "0.008", "0.002")?,
-            max_pyramid: vec![1, 2, 3],
-            cooldown_bars: vec![10, 15],
+            max_pyramid: vec![1, 3],
+            cooldown_bars: vec![10],
         })
     }
 

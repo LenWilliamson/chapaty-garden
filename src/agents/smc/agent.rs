@@ -1,5 +1,3 @@
-use std::{collections::BTreeSet, sync::Arc};
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -77,8 +75,8 @@ pub struct FvgAgent {
     #[serde(skip)]
     movement_start_index: usize,
 
-    /// Running maximum of all confirmed bullish BOS/CHoCH pivot prices. Never
-    /// decreases.
+    /// Running maximum of the confirmed bullish BOS/CHoCH pivot prices since
+    /// the last bearish BOS/CHoCH, which clears it.
     #[serde(skip)]
     tp_extremum: Option<Price>,
 
@@ -103,34 +101,18 @@ pub struct FvgAgent {
 
 impl FvgAgent {
     pub async fn env() -> Result<Environment> {
-        let m15_query = OhlcvFutureQuery {
-            broker: DataBroker::NinjaTrader,
-            exchange: Some(Exchange::Cme),
-            symbol: Symbol::Future(FutureContract {
-                root: FutureRoot::EurUsd,
-                month: ContractMonth::December,
-                year: ContractYear::Y6,
-            }),
-            period: Period::Minute(15),
-            batch_size: 1000,
-            indicators: Vec::new(),
-        };
-        let allowed_years = (2006..=2026).collect::<BTreeSet<_>>();
-        let filter = FilterConfig {
-            allowed_years: Some(allowed_years),
-            ..FilterConfig::default()
-        };
-        let cfg = EnvConfig::default()
-            .add_ohlcv_future(DataSource::Hosted, m15_query)
-            .with_episode_length(EpisodeLength::Infinite)
-            .with_filter_config(filter)
-            .with_trade_hint(1);
+        let preset = EnvPreset::NinjaTraderCme6e15m;
+        let file_stem = preset.to_string();
 
-        chapaty::make(cfg)
+        let loc = StorageLocation::HuggingFace { version: None };
+        let cfg = IoConfig::new(loc).with_file_stem(&file_stem);
+
+        chapaty::load(preset, &cfg)
             .await
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         let zig_zag_bars = 1;
 
@@ -158,7 +140,9 @@ impl FvgAgent {
             timeout_utc: None,
             next_berlin_midnight_utc: None,
             trade_counter: 0,
-            agent_id: AgentIdentifier::Named(Arc::new("FvgAgent".to_string())),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("FvgAgent").expect("the literal is a valid agent name"),
+            ),
         }
     }
 
@@ -249,7 +233,7 @@ impl Agent for FvgAgent {
 
         // 22:00 Berlin = 21:00 UTC (CET) / 20:00 UTC (CEST)
         if self.timeout_utc.is_some_and(|timeout| now >= timeout)
-            && self.setup_phase.is_done_for_day()
+            && !self.setup_phase.is_done_for_day()
         {
             return Ok(self.handle_timeout(&obs));
         }
@@ -317,6 +301,10 @@ impl Agent for FvgAgent {
                     Some(curr) if curr.0 >= pivot.price.0 => curr,
                     _ => pivot.price,
                 });
+            } else if is_bos_or_choch {
+                // A bearish structure break ends the swing. A high from before
+                // it must not become a take profit far away from the price.
+                self.tp_extremum = None;
             }
 
             if is_bos_or_choch {
@@ -499,12 +487,10 @@ pub struct FvgAgentGrid {
 }
 
 impl FvgAgentGrid {
-    /// `5 * 5 * 4 * 5 = 500` combinations. The daily timeout hour and the
-    /// trade quantity are not swept.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
             zig_zag_bars: (1..=5).collect(),
-            entry_fraction: GridAxis::new("0.0", "1.0", "0.25")?,
+            entry_fraction: GridAxis::new("0.0", "1.0", "0.1")?,
             sl_bars_before_gap: (2..=5).collect(),
             sl_tick_buffer: vec![0, 1, 2, 5, 10],
         })

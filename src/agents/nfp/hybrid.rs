@@ -1,30 +1,30 @@
-use std::sync::Arc;
-
 use anyhow::{Context, Result};
 use chapaty::prelude::*;
 use chrono::Duration;
 use itertools::iproduct;
 use serde::Serialize;
 
-use crate::agents::news::{NewsBreakout, NewsFade};
+use crate::agents::nfp::{NfpBreakout, NfpFade};
 
-/// A decision agent that coordinates between [`NewsFade`] and
-/// [`NewsBreakout`] strategies.
+/// The breakout reads 5-minute candles, the fade 1-minute candles.
+const BREAKOUT_PERIOD: Period = Period::Minute(5);
+
+/// A decision agent that coordinates between [`NfpFade`] and
+/// [`NfpBreakout`] strategies.
 ///
 /// This agent implements a **priority policy** for handling overlapping
 /// signals:
 ///
 /// # Policy
-/// - **Breakout-first (or simultaneous):** If [`NewsBreakout`] produces an
-///   entry signal before (or at the same step as) [`NewsFade`], the breakout
-///   signal is executed and the fade signal is ignored.
-/// - **Fade-first, then Breakout:** If [`NewsFade`] produces a signal first,
-///   the fade trade is opened. If a breakout signal occurs afterwards, the fade
+/// - **Breakout-first (or simultaneous):** If [`NfpBreakout`] produces an entry
+///   signal before (or at the same step as) [`NfpFade`], the breakout signal is
+///   executed and the fade signal is ignored.
+/// - **Fade-first, then Breakout:** If [`NfpFade`] produces a signal first, the
+///   fade trade is opened. If a breakout signal occurs afterwards, the fade
 ///   trade is closed and replaced with the breakout trade (“pivot”).
-/// - **Fade-only:** If only [`NewsFade`] signals, its trade is executed and
+/// - **Fade-only:** If only [`NfpFade`] signals, its trade is executed and
 ///   maintained.
-/// - **Breakout-only:** If only [`NewsBreakout`] signals, its trade is
-///   executed.
+/// - **Breakout-only:** If only [`NfpBreakout`] signals, its trade is executed.
 /// - **Otherwise:** The agent performs [`Actions::no_op`].
 ///
 /// # Motivation
@@ -53,18 +53,18 @@ use crate::agents::news::{NewsBreakout, NewsFade};
 /// For typical backtesting with finite episode lengths (e.g., daily, weekly,
 /// or monthly resets), this is not an issue.
 ///
-/// See also: [`NewsFade`], [`NewsBreakout`].
+/// See also: [`NfpFade`], [`NfpBreakout`].
 #[derive(Debug, Clone, Serialize)]
-pub struct NewsHybrid {
-    pub breakout: NewsBreakout,
-    pub fade: NewsFade,
+pub struct NfpHybrid {
+    pub breakout: NfpBreakout,
+    pub fade: NfpFade,
     #[serde(skip)]
     agent_id: AgentIdentifier,
 }
 
-impl NewsHybrid {
+impl NfpHybrid {
     pub async fn env() -> Result<Environment> {
-        let preset = EnvPreset::NinjaTraderCme6eu61m5mUsEmpHighEventsOnly;
+        let preset = EnvPreset::NinjaTraderCme6e1m5mUsEmpHighEventsOnly;
         let file_stem = preset.to_string();
 
         let loc = StorageLocation::HuggingFace { version: None };
@@ -75,24 +75,27 @@ impl NewsHybrid {
             .context("Failed to load trading environment")
     }
 
+    #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
-            breakout: NewsBreakout::new(),
-            fade: NewsFade::new(),
-            agent_id: AgentIdentifier::Named(Arc::new("NewsHybrid".to_string())),
+            breakout: NfpBreakout::new().with_period(BREAKOUT_PERIOD),
+            fade: NfpFade::new(),
+            agent_id: AgentIdentifier::Custom(
+                AgentName::new("NfpHybrid").expect("the literal is a valid agent name"),
+            ),
         }
     }
 
-    pub fn with_breakout_agent(self, breakout: NewsBreakout) -> Self {
+    pub fn with_breakout_agent(self, breakout: NfpBreakout) -> Self {
         Self { breakout, ..self }
     }
 
-    pub fn with_fade_agent(self, fade: NewsFade) -> Self {
+    pub fn with_fade_agent(self, fade: NfpFade) -> Self {
         Self { fade, ..self }
     }
 }
 
-impl Agent for NewsHybrid {
+impl Agent for NfpHybrid {
     fn identifier(&self) -> AgentIdentifier {
         self.agent_id.clone()
     }
@@ -161,10 +164,10 @@ impl Agent for NewsHybrid {
 }
 
 // ================================================================================================
-// Builder for `pub struct AdaptiveNewsAgent` Agent
+// Grid Generator
 // ================================================================================================
 
-pub struct NewsHybridGrid {
+pub struct NfpHybridGrid {
     // === Breakout axes ===
     breakout_earliest_entry: Vec<i64>,
     breakout_latest_entry: Vec<i64>,
@@ -177,22 +180,19 @@ pub struct NewsHybridGrid {
     fade_risk_reward_ratio: GridAxis,
 }
 
-impl NewsHybridGrid {
+impl NfpHybridGrid {
     /// The hybrid has its own, coarser search space. Combining the full
     /// breakout and fade baselines would give billions of agents, which do not
     /// fit in memory.
-    ///
-    /// Breakout `4 * 4 * 5 * 10 = 800` times fade `10 * 10 * 10 = 1000` gives
-    /// `800000` agents. The end value of every `GridAxis` is inclusive.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            breakout_earliest_entry: (1..=4).collect(),
-            breakout_latest_entry: (20..=26).step_by(2).collect(),
-            breakout_stop_loss_risk_factor: GridAxis::new("0.5", "1.5", "0.25")?,
-            breakout_risk_reward_ratio: GridAxis::new("0.25", "2.5", "0.25")?,
-            fade_wait_duration: (5..=23).step_by(2).collect(),
-            fade_take_profit_risk_factor: GridAxis::new("0.5", "2.75", "0.25")?,
-            fade_risk_reward_ratio: GridAxis::new("0.1", "1.0", "0.1")?,
+            breakout_earliest_entry: vec![5, 10, 15],
+            breakout_latest_entry: vec![20, 35, 50],
+            breakout_stop_loss_risk_factor: GridAxis::new("0.7", "1.1", "0.4")?,
+            breakout_risk_reward_ratio: GridAxis::new("0.4", "1.0", "0.3")?,
+            fade_wait_duration: vec![7, 8, 9],
+            fade_take_profit_risk_factor: GridAxis::new("1.2", "3.0", "0.9")?,
+            fade_risk_reward_ratio: GridAxis::new("0.2", "0.6", "0.2")?,
         })
     }
 
@@ -200,7 +200,7 @@ impl NewsHybridGrid {
         clippy::expect_used,
         reason = "both risk_reward_ratio grid axes are always > 0.0 by construction"
     )]
-    pub fn build(self) -> Vec<(usize, NewsHybrid)> {
+    pub fn build(self) -> Vec<(usize, NfpHybrid)> {
         iproduct!(
             self.breakout_earliest_entry,
             self.breakout_latest_entry,
@@ -214,20 +214,21 @@ impl NewsHybridGrid {
         .enumerate()
         .map(
             |(uid, (earliest, latest, slrf, breakout_rrr, wait, tprf, fade_rrr))| {
-                let breakout = NewsBreakout::new()
+                let breakout = NfpBreakout::new()
+                    .with_period(BREAKOUT_PERIOD)
                     .with_earliest_entry_candle(Duration::minutes(earliest))
                     .with_latest_entry_candle(Duration::minutes(latest))
                     .with_stop_loss_risk_factor(slrf)
                     .with_risk_reward_ratio(breakout_rrr)
                     .expect("Valid grid parameters");
-                let fade = NewsFade::new()
+                let fade = NfpFade::new()
                     .with_candles_after_news(Duration::minutes(wait))
                     .with_take_profit_risk_factor(tprf)
                     .with_risk_reward_ratio(fade_rrr)
                     .expect("Valid grid parameters");
                 (
                     uid,
-                    NewsHybrid::new()
+                    NfpHybrid::new()
                         .with_breakout_agent(breakout)
                         .with_fade_agent(fade),
                 )
