@@ -8,7 +8,8 @@ use serde_with::{DurationSeconds, serde_as};
 use crate::agents::nfp::{NfpPhase, NfpTracker};
 
 /// Fades the move after each Non-Farm Payrolls (NFP) release: enters against
-/// the news candle and targets part of the reversal. Other releases are ignored.
+/// the news candle and targets part of the reversal. Other releases are
+/// ignored.
 #[serde_as]
 #[derive(Debug, Clone, Serialize)]
 pub struct NfpFade {

@@ -13,16 +13,15 @@ use crate::agents::nfp::{NfpBreakout, NfpFade};
 /// signals:
 ///
 /// # Policy
-/// - **Breakout-first (or simultaneous):** If [`NfpBreakout`] produces an
-///   entry signal before (or at the same step as) [`NfpFade`], the breakout
-///   signal is executed and the fade signal is ignored.
-/// - **Fade-first, then Breakout:** If [`NfpFade`] produces a signal first,
-///   the fade trade is opened. If a breakout signal occurs afterwards, the fade
+/// - **Breakout-first (or simultaneous):** If [`NfpBreakout`] produces an entry
+///   signal before (or at the same step as) [`NfpFade`], the breakout signal is
+///   executed and the fade signal is ignored.
+/// - **Fade-first, then Breakout:** If [`NfpFade`] produces a signal first, the
+///   fade trade is opened. If a breakout signal occurs afterwards, the fade
 ///   trade is closed and replaced with the breakout trade (“pivot”).
 /// - **Fade-only:** If only [`NfpFade`] signals, its trade is executed and
 ///   maintained.
-/// - **Breakout-only:** If only [`NfpBreakout`] signals, its trade is
-///   executed.
+/// - **Breakout-only:** If only [`NfpBreakout`] signals, its trade is executed.
 /// - **Otherwise:** The agent performs [`Actions::no_op`].
 ///
 /// # Motivation
