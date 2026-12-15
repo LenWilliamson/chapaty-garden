@@ -62,7 +62,7 @@ pub struct NewsHybrid {
 
 impl NewsHybrid {
     pub async fn env() -> Result<Environment> {
-        let preset = EnvPreset::NinjaTraderCme6eu61m5mUsEmpHighEventsOnly;
+        let preset = EnvPreset::NinjaTraderCme6e1m5mUsEmpHighEventsOnly;
         let file_stem = preset.to_string();
 
         let loc = StorageLocation::HuggingFace { version: None };

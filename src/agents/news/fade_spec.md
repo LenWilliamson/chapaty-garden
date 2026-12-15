@@ -6,7 +6,7 @@
 
 ## 2. Environment
 
-**Preset:** `EnvPreset::NinjaTraderCme6eu61mUsEmpHighEventsOnly`
+**Preset:** `EnvPreset::NinjaTraderCme6e1mUsEmpHighEventsOnly`
 **Why:** Like the breakout, the fade reads exactly two streams — a high-impact economic calendar and a fast intraday OHLCV feed. This preset supplies 1-minute EUR/USD CME futures (`6E`, current front-month quarterly contract) and the US Employment, high-importance events only.
 
 ## 3. Observation Inputs

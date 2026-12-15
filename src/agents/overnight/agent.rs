@@ -45,7 +45,7 @@ pub struct UsOpenReversalAgent {
 
 impl UsOpenReversalAgent {
     pub async fn env() -> Result<Environment> {
-        let preset = EnvPreset::NinjaTraderCmeEs61mUsOvernightRange;
+        let preset = EnvPreset::NinjaTraderCmeEs1mUsOvernightRange;
         let file_stem = preset.to_string();
 
         let loc = StorageLocation::HuggingFace { version: None };

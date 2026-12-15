@@ -101,7 +101,7 @@ pub struct FvgAgent {
 
 impl FvgAgent {
     pub async fn env() -> Result<Environment> {
-        let preset = EnvPreset::NinjaTraderCme6eu615m;
+        let preset = EnvPreset::NinjaTraderCme6e15m;
         let file_stem = preset.to_string();
 
         let loc = StorageLocation::HuggingFace { version: None };
