@@ -5,11 +5,13 @@ use itertools::iproduct;
 use serde::Serialize;
 use serde_with::{DurationSeconds, serde_as};
 
-use crate::agents::news::NewsPhase;
+use crate::agents::nfp::{NfpPhase, latest_nfp_release};
 
+/// Fades the move after each Non-Farm Payrolls (NFP) release: enters against
+/// the news candle and targets part of the reversal. Other releases are ignored.
 #[serde_as]
 #[derive(Debug, Clone, Serialize)]
-pub struct NewsFade {
+pub struct NfpFade {
     #[serde(skip)]
     economic_cal_id: EconomicCalendarId,
     #[serde(skip)]
@@ -117,7 +119,7 @@ pub struct NewsFade {
 
     // === Internal only ===
     #[serde(skip)]
-    phase: NewsPhase,
+    phase: NfpPhase,
 
     #[serde(skip)]
     trade_counter: i64,
@@ -130,7 +132,7 @@ pub struct NewsFade {
     agent_id: AgentIdentifier,
 }
 
-impl NewsFade {
+impl NfpFade {
     pub async fn env() -> Result<Environment> {
         let preset = EnvPreset::NinjaTraderCme6e1mUsEmpHighEventsOnly;
         let file_stem = preset.to_string();
@@ -150,11 +152,11 @@ impl NewsFade {
             wait_duration: Duration::seconds(420),
             take_profit_risk_factor: 1.27,
             risk_reward_ratio: 0.276,
-            phase: NewsPhase::default(),
+            phase: NfpPhase::default(),
             trade_counter: 0,
             last_processed_news: None,
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("NewsFade").expect("the literal is a valid agent name"),
+                AgentName::new("NfpFade").expect("the literal is a valid agent name"),
             ),
         }
     }
@@ -190,7 +192,7 @@ impl NewsFade {
     }
 }
 
-impl NewsFade {
+impl NfpFade {
     /// Computes the **take-profit target** for fading a news candle.
     ///
     /// This includes both the take-profit **price** and the **trade type**,
@@ -226,13 +228,13 @@ impl NewsFade {
     }
 }
 
-impl Agent for NewsFade {
+impl Agent for NfpFade {
     fn identifier(&self) -> AgentIdentifier {
         self.agent_id.clone()
     }
 
     fn reset(&mut self) {
-        self.phase = NewsPhase::AwaitingNews;
+        self.phase = NfpPhase::AwaitingNews;
         self.trade_counter = 0;
         self.last_processed_news = None;
     }
@@ -247,10 +249,7 @@ impl Agent for NewsFade {
 
         // === 1. Update Phase ===
         if self.phase.is_awaiting_news()
-            && let Some(news_event) = obs
-                .market_view
-                .economic_calendar()
-                .last_event(&self.economic_cal_id)
+            && let Some(news_event) = latest_nfp_release(&obs, self.economic_cal_id)
         {
             // Check if we already processed this specific event
             if Some(news_event.timestamp) == self.last_processed_news {
@@ -264,21 +263,21 @@ impl Agent for NewsFade {
                 .filter(|candle| candle.open_timestamp == news_event.timestamp)
                 .copied();
 
-            self.phase = NewsPhase::PostNews {
+            self.phase = NfpPhase::PostNews {
                 news_time: news_event.timestamp,
                 news_candle,
             };
         }
 
         // === 2. Decision Phase ===
-        let NewsPhase::PostNews {
+        let NfpPhase::PostNews {
             news_time,
             news_candle: Some(candle),
         } = self.phase
         else {
             // Candle not found yet?
             // We simply revert to Awaiting to retry the fetch in step 1.
-            self.phase = NewsPhase::AwaitingNews;
+            self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
 
@@ -292,7 +291,7 @@ impl Agent for NewsFade {
             // Invalid candle (Doji) -> Mark news as processed so we don't
             // retry forever
             self.last_processed_news = Some(news_time);
-            self.phase = NewsPhase::AwaitingNews;
+            self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
 
@@ -315,7 +314,7 @@ impl Agent for NewsFade {
 
         // Mark this news event as processed
         self.last_processed_news = Some(news_time);
-        self.phase = NewsPhase::AwaitingNews;
+        self.phase = NfpPhase::AwaitingNews;
 
         Ok(Actions::from((self.ohlcv_id.into(), Action::Open(cmd))))
     }
@@ -365,13 +364,13 @@ impl TakeProfitTarget {
 // Grid Generator
 // ================================================================================================
 
-pub struct NewsFadeGrid {
+pub struct NfpFadeGrid {
     wait_duration: (Duration, Duration),
     tp_risk_factor: GridAxis,
     risk_reward: GridAxis,
 }
 
-impl NewsFadeGrid {
+impl NfpFadeGrid {
     /// Creates a grid generator with a default "Baseline" search space.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
@@ -385,7 +384,7 @@ impl NewsFadeGrid {
         clippy::expect_used,
         reason = "risk_reward_ratio grid axis is always > 0.0 by construction"
     )]
-    pub fn build(self) -> Vec<(usize, NewsFade)> {
+    pub fn build(self) -> Vec<(usize, NfpFade)> {
         let (start_wait, end_wait) = self.wait_duration;
 
         // === 1. Generate Axes ===
@@ -401,7 +400,7 @@ impl NewsFadeGrid {
             .map(|(uid, (rrr, wait, tprf))| {
                 (
                     uid,
-                    NewsFade::new()
+                    NfpFade::new()
                         .with_candles_after_news(wait)
                         .with_take_profit_risk_factor(tprf)
                         .with_risk_reward_ratio(rrr)

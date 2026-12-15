@@ -1,23 +1,23 @@
-# Formal Specification: News Fade
+# Formal Specification: NFP News (Fade)
 
 ## 1. Summary
 
-`NewsFade` is the **mean-reversion** counterpart to `NewsBreakout`. After a high-impact economic release it fades the news candle: once a configurable wait has elapsed, it enters **against the candle's body** (bearish body -> Long, bullish body -> Short), betting that the initial spike overshoots and partially reverses. The take-profit is anchored to the news candle's body, and the stop-loss is derived from a fixed risk-reward ratio. Each news event is entered at most once.
+`NfpFade` is the **mean-reversion** counterpart to `NfpBreakout`. After each **Non-Farm Payrolls (NFP)** release it fades the news candle: once a configurable wait has elapsed, it enters **against the candle's body** (bearish body -> Long, bullish body -> Short), betting that the initial spike overshoots and partially reverses. The take-profit is anchored to the news candle's body, and the stop-loss is derived from a fixed risk-reward ratio. Each NFP release is entered at most once. Only NFP is traded: it is the release that moves the market the most.
 
 ## 2. Environment
 
 **Preset:** `EnvPreset::NinjaTraderCme6e1mUsEmpHighEventsOnly`
-**Why:** Like the breakout, the fade reads exactly two streams — a high-impact economic calendar and a fast intraday OHLCV feed. This preset supplies 1-minute EUR/USD CME futures (`6E`, current front-month quarterly contract) and the US Employment, high-importance events only.
+**Why:** Like the breakout, the fade reads exactly two streams — the economic calendar and a fast intraday OHLCV feed. This preset supplies 1-minute EUR/USD CME futures (`6E`, current front-month quarterly contract) and the US Employment, high-importance events. The agent keeps only the NFP releases among them.
 
 ## 3. Observation Inputs
 
 - **Time:** `obs.market_view.current_timestamp()` to test whether `wait_duration` has elapsed since the release.
-- **Economic Calendar:** `obs.market_view.economic_calendar().last_event(&economic_cal_id)` to detect the triggering news event and read its `timestamp`.
+- **Economic Calendar:** `latest_nfp_release(&obs, economic_cal_id)` (in `nfp.rs`) to detect the triggering release and read its `timestamp`. It returns the newest event that is NFP (`news_type == "nfp"`), rated high, and has all three values (`actual`, `forecast`, `previous`). The calendar lists each NFP date more than once, and this keeps the complete row.
 - **Market Data (news candle):** `obs.market_view.ohlcv().last_event(&ohlcv_id)`, kept only when `candle.open_timestamp == news_event.timestamp`, to derive the fade direction and the take-profit anchor.
 - **Market Data (entry price):** `obs.market_view.try_resolved_close_price(ohlcv_id.symbol)` to price the stop-loss and submit the order.
 - **Portfolio State:** `obs.states.any_active_trade_for_agent(&self.identifier())` to enforce at-most-one open position.
 
-State: `NewsPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus `last_processed_news: Option<DateTime<Utc>>` so a given release is never entered twice.
+State: `NfpPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus `last_processed_news: Option<DateTime<Utc>>` so a given release is never entered twice.
 
 ## 4. Entry Logic
 
@@ -26,7 +26,7 @@ if an active trade already exists for this agent:
     no_op
 
 # Phase transition
-if phase == AwaitingNews and a news event is present:
+if phase == AwaitingNews and an NFP release is present:
     if news.timestamp == last_processed_news:   no_op        # already handled
     capture news_candle = the OHLCV candle whose open == news.timestamp
     phase = PostNews { news_time, news_candle }
@@ -76,5 +76,5 @@ Exits are delegated to the bracket on the `OpenCmd`; `act` never closes a positi
 ## 7. Assumptions / Out of Scope
 
 - Trades a **fixed quantity of `1.0`** contract. Risk-based position sizing is out of scope.
-- **One position at a time**, and **one trade per news event** (guarded by `last_processed_news`).
+- **One position at a time**, and **one trade per NFP release** (guarded by `last_processed_news`).
 - The entry-price lookup uses `?`, so a missing resolved price propagates an error rather than yielding `no_op`. By the time `wait_duration` has elapsed the 1-minute stream has resolved, so this is acceptable. The implementation is treated as fixed and must not change.

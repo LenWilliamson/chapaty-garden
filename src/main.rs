@@ -10,9 +10,7 @@ use crate::{
     agents::{
         demo::{DemoAgent, DemoAgentGrid},
         mean_reversion::{MeanReversionAgent, MeanReversionAgentGrid},
-        news::{
-            NewsBreakout, NewsBreakoutGrid, NewsFade, NewsFadeGrid, NewsHybrid, NewsHybridGrid,
-        },
+        nfp::{NfpBreakout, NfpBreakoutGrid, NfpFade, NfpFadeGrid, NfpHybrid, NfpHybridGrid},
         overnight::{UsOpenReversalAgent, UsOpenReversalAgentGrid},
         scalping::{ScalpingAgent, ScalpingAgentGrid},
         smc::{FvgAgent, FvgAgentGrid},
@@ -50,9 +48,9 @@ const ACTIVE_AGENT: ActiveAgent = ActiveAgent::Demo;
 #[strum(serialize_all = "lowercase")]
 enum ActiveAgent {
     Demo,
-    NewsBreakout,
-    NewsFade,
-    NewsHybrid,
+    NfpBreakout,
+    NfpFade,
+    NfpHybrid,
     FairValueGap,
     Overnight,
     Scalping,
@@ -80,27 +78,27 @@ async fn run() -> Result<()> {
             )
             .await
         }
-        ActiveAgent::NewsBreakout => {
+        ActiveAgent::NfpBreakout => {
             backtest(
-                &mut NewsBreakout::env().await?,
-                NewsBreakout::new(),
-                NewsBreakoutGrid::baseline()?.build(),
+                &mut NfpBreakout::env().await?,
+                NfpBreakout::new(),
+                NfpBreakoutGrid::baseline()?.build(),
             )
             .await
         }
-        ActiveAgent::NewsFade => {
+        ActiveAgent::NfpFade => {
             backtest(
-                &mut NewsFade::env().await?,
-                NewsFade::new(),
-                NewsFadeGrid::baseline()?.build(),
+                &mut NfpFade::env().await?,
+                NfpFade::new(),
+                NfpFadeGrid::baseline()?.build(),
             )
             .await
         }
-        ActiveAgent::NewsHybrid => {
+        ActiveAgent::NfpHybrid => {
             backtest(
-                &mut NewsHybrid::env().await?,
-                NewsHybrid::new(),
-                NewsHybridGrid::baseline()?.build(),
+                &mut NfpHybrid::env().await?,
+                NfpHybrid::new(),
+                NfpHybridGrid::baseline()?.build(),
             )
             .await
         }

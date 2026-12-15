@@ -1,17 +1,17 @@
-# Formal Specification: News Hybrid
+# Formal Specification: NFP News (Hybrid)
 
 ## 1. Summary
 
-`NewsHybrid` is a **meta-agent** that composes [`NewsBreakout`](./breakout_spec.md) and [`NewsFade`](./fade_spec.md) under a fixed **priority policy**: a breakout signal is considered stronger (more informative) than a fade. On every step it asks both sub-agents for their proposed actions and arbitrates between them — letting a breakout pre-empt, and even displace, an open fade trade. The two sub-agents run on **different timeframes**: the fade reads the 1-minute stream, the breakout the 5-minute stream.
+`NfpHybrid` is a **meta-agent** that composes [`NfpBreakout`](./breakout_spec.md) and [`NfpFade`](./fade_spec.md) under a fixed **priority policy**: a breakout signal is considered stronger (more informative) than a fade. On every step it asks both sub-agents for their proposed actions and arbitrates between them — letting a breakout pre-empt, and even displace, an open fade trade. The two sub-agents run on **different timeframes**: the fade reads the 1-minute stream, the breakout the 5-minute stream.
 
 ## 2. Environment
 
 **Preset:** `EnvPreset::NinjaTraderCme6e1m5mUsEmpHighEventsOnly`
-**Why:** The hybrid needs both timeframes its sub-agents subscribe to. This preset carries EUR/USD CME futures (`6E`, current front-month quarterly contract) at **1-minute and 5-minute** periods alongside the US Employment, high-importance events only — the `1m5m` in the name being exactly what distinguishes it from the single-timeframe breakout/fade preset.
+**Why:** The hybrid needs both timeframes its sub-agents subscribe to. This preset carries EUR/USD CME futures (`6E`, current front-month quarterly contract) at **1-minute and 5-minute** periods alongside the US Employment, high-importance events (both sub-agents keep only the NFP releases) — the `1m5m` in the name being exactly what distinguishes it from the single-timeframe breakout/fade preset.
 
 ## 3. Observation Inputs
 
-`NewsHybrid` does not read raw market streams itself; it delegates to the two sub-agents (each invoked on a `obs.clone()`), then inspects:
+`NfpHybrid` does not read raw market streams itself; it delegates to the two sub-agents (each invoked on a `obs.clone()`), then inspects:
 
 - **Sub-agent proposals:** `fade_actions.any_open_action(&self.fade.ohlcv_id().into())` and `breakout_actions.any_open_action(&self.breakout.ohlcv_id().into())` to detect whether each sub-agent wants to open a trade this step.
 - **Portfolio State:** `obs.states.find_active_trade_for_agent(&id)` for both the fade and breakout identifiers, to locate an open trade that must be closed or that should suppress a competing signal. The returned `State` supplies `trade_id()` and `quantity()` for the close command.
@@ -47,11 +47,11 @@ return no_op
 
 ## 5. Exit Logic
 
-`NewsHybrid` issues **no take-profit / stop-loss of its own** — each opened trade carries the bracket built by its originating sub-agent (see the breakout and fade specs). The only exit the meta-agent adds is the **pivot close**: a live fade trade is closed at market via `MarketCloseCmd { quantity: Some(state.quantity()) }` the moment a breakout signal appears, freeing the book for the breakout entry.
+`NfpHybrid` issues **no take-profit / stop-loss of its own** — each opened trade carries the bracket built by its originating sub-agent (see the breakout and fade specs). The only exit the meta-agent adds is the **pivot close**: a live fade trade is closed at market via `MarketCloseCmd { quantity: Some(state.quantity()) }` the moment a breakout signal appears, freeing the book for the breakout entry.
 
 ## 6. Parameters
 
-`NewsHybrid` introduces no parameters of its own. It is parametrized entirely through its two embedded sub-agents (`breakout`, `fade`), each with the fields documented in their respective specs. The `main.rs` baseline configures:
+`NfpHybrid` introduces no parameters of its own. It is parametrized entirely through its two embedded sub-agents (`breakout`, `fade`), each with the fields documented in their respective specs. The `main.rs` baseline configures:
 
 **Fade (1-minute stream):**
 
@@ -72,7 +72,7 @@ return no_op
 
 ### Grid
 
-`NewsHybridGrid::baseline()` has its **own, coarser search space**. It does not reuse the breakout and fade baselines, because their product is billions of agents and does not fit in memory.
+`NfpHybridGrid::baseline()` has its **own, coarser search space**. It does not reuse the breakout and fade baselines, because their product is billions of agents and does not fit in memory.
 
 | Sub-agent | Field                     | Grid                     | Values |
 | --------- | ------------------------- | ------------------------ | ------ |
@@ -90,4 +90,4 @@ The grid is the Cartesian product (`iproduct!`) of all seven axes: `800` breakou
 
 - **No signal-to-trade correlation.** The pivot logic closes _any_ open fade trade when a breakout fires; it does not verify the fade trade originated from the same news event. With `EpisodeLength::Infinite` a stale trade from an earlier event could be closed incorrectly. For finite episodes (daily/weekly/monthly resets) this is a non-issue.
 - **Breakout strictly dominates.** Simultaneous signals always resolve in the breakout's favor; there is no scoring or confidence blend.
-- Sub-agent invariants (fixed `1.0` quantity, one position per sub-agent, one trade per news event for the fade) carry over unchanged. The implementation is treated as fixed and must not change.
+- Sub-agent invariants (fixed `1.0` quantity, one position per sub-agent, one trade per NFP release) carry over unchanged. The implementation is treated as fixed and must not change.
