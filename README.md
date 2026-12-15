@@ -7,7 +7,7 @@
 
 The fastest way to build quantitative trading agents in Rust.
 
-[▶️ **Try Web Demo**][chapaty] | [🔬 **Read Deep Dive**][blog-deep-dive] | [👾 **Join Discord**][discord]
+[▶️ **Try Web Demo**][chapaty] | [🔬 **Explore Strategies**][strategies] | [👾 **Get Help**][discord]
 
 ---
 
@@ -72,5 +72,5 @@ By using Chapaty, you acknowledge that **you are solely responsible for any trad
 [discord]: https://discord.gg/MmMAB6NCuK
 [chapaty-crate]: https://crates.io/crates/chapaty
 [hf-datasets]: https://huggingface.co/datasets/chapaty/environments
-[blog-deep-dive]: https://dev.to/len_chapaty/an-open-source-gym-style-backtesting-framework-for-algorithmic-trading-in-rust-53fg
+[strategies]: https://chapaty.com/strategies
 [chapaty-template]: https://github.com/LenWilliamson/chapaty-template
