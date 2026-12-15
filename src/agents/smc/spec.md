@@ -53,13 +53,11 @@
 
 ## 7. Parameters
 
-| Parameter            | Meaning                                                                                 | Default | Grid                    |
-| -------------------- | --------------------------------------------------------------------------------------- | ------- | ----------------------- |
-| `zig_zag_bars`       | Bars on each side of a pivot for the HHLL zig zag. More bars give fewer, bigger pivots. | `1`     | `[1, 2, ..., 5]`        |
-| `entry_fraction`     | Where the limit order sits in the selected FVG. `0.0` is the bottom, `1.0` is the top.  | `0.5`   | `[0.0, 0.25, ..., 1.0]` |
-| `sl_bars_before_gap` | Bars before the FVG's creation bar for the stop loss reference candle.                  | `3`     | `[2, 3, 4, 5]`          |
-| `sl_tick_buffer`     | Ticks below the reference candle's low for the stop loss.                               | `1`     | `[0, 1, 2, 5, 10]`      |
-
-The baseline grid has `5 * 5 * 4 * 5 = 500` combinations. The end value of a `GridAxis` is inclusive, so `entry_fraction` is built from `0.0` to `1.0` with step `0.25`.
+| Parameter            | Meaning                                                                                 | Default | Grid                   |
+| -------------------- | --------------------------------------------------------------------------------------- | ------- | ---------------------- |
+| `zig_zag_bars`       | Bars on each side of a pivot for the HHLL zig zag. More bars give fewer, bigger pivots. | `1`     | `[1, 2, ..., 5]`       |
+| `entry_fraction`     | Where the limit order sits in the selected FVG. `0.0` is the bottom, `1.0` is the top.  | `0.5`   | `[0.0, 0.1, ..., 1.0]` |
+| `sl_bars_before_gap` | Bars before the FVG's creation bar for the stop loss reference candle.                  | `3`     | `[2, 3, 4, 5]`         |
+| `sl_tick_buffer`     | Ticks below the reference candle's low for the stop loss.                               | `1`     | `[0, 1, 2, 5, 10]`     |
 
 Not swept: the position size (`1.0` contract) and the daily timeout hour (22:00 Berlin).

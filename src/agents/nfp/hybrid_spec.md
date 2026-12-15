@@ -72,19 +72,17 @@ return no_op
 
 ### Grid
 
-`NfpHybridGrid::baseline()` has its **own, coarser search space**. It does not reuse the breakout and fade baselines, because their product is billions of agents and does not fit in memory.
+`NfpHybridGrid::baseline()` has its **own, coarser search space**. It does not reuse the breakout and fade baselines, because their product is billions of agents and does not fit in memory. The defaults of both sub-agents above lie inside every range, so the baseline backtest is one point of the grid. The breakout reads 5-minute candles, so its entry times step in 5 minutes.
 
-| Sub-agent | Field                     | Grid                     | Values |
-| --------- | ------------------------- | ------------------------ | ------ |
-| Breakout  | `earliest_entry` (min)    | `[1, 2, 3, 4]`           | 4      |
-| Breakout  | `latest_entry` (min)      | `[20, 22, 24, 26]`       | 4      |
-| Breakout  | `stop_loss_risk_factor`   | `[0.5, 0.75, ..., 1.5]`  | 5      |
-| Breakout  | `risk_reward_ratio`       | `[0.25, 0.5, ..., 2.5]`  | 10     |
-| Fade      | `wait_duration` (min)     | `[5, 7, ..., 23]`        | 10     |
-| Fade      | `take_profit_risk_factor` | `[0.5, 0.75, ..., 2.75]` | 10     |
-| Fade      | `risk_reward_ratio`       | `[0.1, 0.2, ..., 1.0]`   | 10     |
-
-The grid is the Cartesian product (`iproduct!`) of all seven axes: `800` breakout settings times `1000` fade settings gives `800000` agents. The filter `earliest_entry < latest_entry` rejects none of them. The end value of a `GridAxis` is inclusive.
+| Sub-agent | Field                     | Grid              | Values |
+| --------- | ------------------------- | ----------------- | ------ |
+| Breakout  | `earliest_entry` (min)    | `[5, 10, 15]`     | 3      |
+| Breakout  | `latest_entry` (min)      | `[20, 35, 50]`    | 3      |
+| Breakout  | `stop_loss_risk_factor`   | `[0.7, 1.1]`      | 2      |
+| Breakout  | `risk_reward_ratio`       | `[0.4, 0.7, 1.0]` | 3      |
+| Fade      | `wait_duration` (min)     | `[7, 8, 9]`       | 3      |
+| Fade      | `take_profit_risk_factor` | `[1.2, 2.1, 3.0]` | 3      |
+| Fade      | `risk_reward_ratio`       | `[0.2, 0.4, 0.6]` | 3      |
 
 ## 7. Assumptions / Out of Scope
 

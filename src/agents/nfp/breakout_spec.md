@@ -66,16 +66,14 @@ Exits are fully delegated to the bracket attached to the `OpenCmd`; there is no 
 
 ## 6. Parameters
 
-| Field                   | Default (`baseline`) | Grid range (`baseline` grid)    |
-| ----------------------- | -------------------- | ------------------------------- |
-| `earliest_entry`        | `480s` (8 min)       | `[1 min, 6 min)`, 1-min steps   |
-| `latest_entry`          | `3000s` (50 min)     | `[20 min, 28 min)`, 1-min steps |
-| `stop_loss_risk_factor` | `0.89`               | `[0.5, 1.5]`, step `0.01`       |
-| `risk_reward_ratio`     | `0.726`              | `[0.1, 2.6]`, step `0.01`       |
+| Field                   | Default (`baseline`) | Grid range (`baseline` grid) |
+| ----------------------- | -------------------- | ---------------------------- |
+| `earliest_entry`        | `480s` (8 min)       | `[7, 12] min`, 1-min steps   |
+| `latest_entry`          | `3000s` (50 min)     | `[20, 50] min`, 5-min steps  |
+| `stop_loss_risk_factor` | `0.89`               | `[0.5, 1.3]`, step `0.2`     |
+| `risk_reward_ratio`     | `0.726`              | `[0.4, 1.0]`, step `0.1`     |
 
 `stop_loss_risk_factor` is the fraction of the news-candle body risked: `0.0` puts the stop at the close, `1.0` at the open, negative values add a safety margin beyond the close. `risk_reward_ratio = |risk| / |reward|` and must be strictly `> 0.0`. The grid drops any combination where `earliest_entry >= latest_entry`.
-
-> The `main.rs` baseline overrides the constructor defaults to `earliest_entry = 10 min`, `latest_entry = 50 min`, `stop_loss_risk_factor = 1.15`, `risk_reward_ratio = 1.0 / 0.7`.
 
 ## 7. Assumptions / Out of Scope
 

@@ -367,12 +367,11 @@ pub struct NfpFadeGrid {
 }
 
 impl NfpFadeGrid {
-    /// Creates a grid generator with a default "Baseline" search space.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            wait_duration: (Duration::minutes(7), Duration::minutes(10)),
-            tp_risk_factor: GridAxis::new("0.5", "3.0", "0.01")?,
-            risk_reward: GridAxis::new("0.1", "1.0", "0.01")?,
+            wait_duration: (Duration::minutes(5), Duration::minutes(11)),
+            tp_risk_factor: GridAxis::new("1.2", "3.0", "0.1")?,
+            risk_reward: GridAxis::new("0.2", "1.0", "0.1")?,
         })
     }
 

@@ -49,13 +49,13 @@ The exit is based on time only. There is no stop loss and no take profit.
 
 ## 6. Parameters
 
-| Parameter        | Meaning                                                                             | Default | Grid                         |
-| ---------------- | ----------------------------------------------------------------------------------- | ------- | ---------------------------- |
-| `streak_days`    | Days in a row with a lower (or higher) close.                                       | `3`     | `[2, 3, ..., 5]`             |
-| `range_lookback` | Days for the lowest low (or highest high) check. Must be at least `streak_days`.    | `5`     | `[3, 4, ..., 12]`            |
-| `sma_period`     | Window of the trend average (SMA).                                                  | `50`    | `[10, 20, ..., 200]`         |
-| `atr_period`     | Window of the ATR.                                                                  | `14`    | `[5, 10, ..., 30]`           |
-| `atr_mult`       | Distance of the limit order from the close, in ATR units. `0.0` means market order. | `0.1`   | `[0.0, 0.05, 0.1, ..., 1.0]` |
+| Parameter        | Meaning                                                                             | Default | Grid                      |
+| ---------------- | ----------------------------------------------------------------------------------- | ------- | ------------------------- |
+| `streak_days`    | Days in a row with a lower (or higher) close.                                       | `3`     | `[2, 3, 4]`               |
+| `range_lookback` | Days for the lowest low (or highest high) check. Must be at least `streak_days`.    | `5`     | `[3, 5, 7, 10]`           |
+| `sma_period`     | Window of the trend average (SMA).                                                  | `50`    | `[20, 50, 100, 150, 200]` |
+| `atr_period`     | Window of the ATR.                                                                  | `14`    | `[7, 14, 21]`             |
+| `atr_mult`       | Distance of the limit order from the close, in ATR units. `0.0` means market order. | `0.1`   | `[0.0, 0.1, ..., 0.6]`    |
 
 ## 7. Defaults
 

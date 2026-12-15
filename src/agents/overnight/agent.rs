@@ -247,14 +247,14 @@ impl UsOpenReversalAgentGrid {
         Self {
             sl_ticks: (10..=50).step_by(5).collect(),
             tp_ticks: (20..=100).step_by(5).collect(),
-            max_hold_mins: (30..=90).step_by(10).collect(),
+            max_hold_mins: (30..=90).step_by(5).collect(),
         }
     }
 
     pub fn build(self) -> Vec<(usize, UsOpenReversalAgent)> {
         iproduct!(self.sl_ticks, self.tp_ticks, self.max_hold_mins)
+            .filter(|(sl, tp, _)| 2 * *sl <= *tp)
             .enumerate()
-            .filter(|(_, (sl, tp, _))| 2 * *sl <= *tp)
             .map(|(uid, (sl, tp, hold))| {
                 (
                     uid,

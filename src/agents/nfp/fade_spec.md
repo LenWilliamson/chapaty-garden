@@ -64,13 +64,11 @@ Exits are delegated to the bracket on the `OpenCmd`; `act` never closes a positi
 
 | Field                     | Default (`baseline`) | Grid range (`baseline` grid)   |
 | ------------------------- | -------------------- | ------------------------------ |
-| `wait_duration`           | `420s` (7 min)       | `[5 min, 30 min)`, 1-min steps |
-| `take_profit_risk_factor` | `1.27`               | `[0.5, 3.0]`, step `0.01`      |
-| `risk_reward_ratio`       | `0.276`              | `[0.1, 1.0]`, step `0.01`      |
+| `wait_duration`           | `420s` (7 min)       | `[5 min, 11 min)`, 1-min steps |
+| `take_profit_risk_factor` | `1.27`               | `[1.2, 3.0]`, step `0.1`       |
+| `risk_reward_ratio`       | `0.276`              | `[0.2, 1.0]`, step `0.1`       |
 
 `take_profit_risk_factor` is how much of the news-candle body the reversal is expected to recover: `0.0` targets the close, `1.0` a full reversal back to the open, `> 1.0` an overshoot beyond the open. `risk_reward_ratio = |risk| / |reward|` and must be strictly `> 0.0`.
-
-> The `main.rs` baseline overrides the constructor defaults to `wait_duration = 8 min`, `take_profit_risk_factor = 1.25`, `risk_reward_ratio = 1.0 / 2.8`.
 
 ## 7. Assumptions / Out of Scope
 

@@ -6,6 +6,9 @@ use serde::Serialize;
 
 use crate::agents::nfp::{NfpBreakout, NfpFade};
 
+/// The breakout reads 5-minute candles, the fade 1-minute candles.
+const BREAKOUT_PERIOD: Period = Period::Minute(5);
+
 /// A decision agent that coordinates between [`NfpFade`] and
 /// [`NfpBreakout`] strategies.
 ///
@@ -75,7 +78,7 @@ impl NfpHybrid {
     #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
-            breakout: NfpBreakout::new(),
+            breakout: NfpBreakout::new().with_period(BREAKOUT_PERIOD),
             fade: NfpFade::new(),
             agent_id: AgentIdentifier::Custom(
                 AgentName::new("NfpHybrid").expect("the literal is a valid agent name"),
@@ -161,7 +164,7 @@ impl Agent for NfpHybrid {
 }
 
 // ================================================================================================
-// Builder for `pub struct AdaptiveNewsAgent` Agent
+// Grid Generator
 // ================================================================================================
 
 pub struct NfpHybridGrid {
@@ -181,18 +184,15 @@ impl NfpHybridGrid {
     /// The hybrid has its own, coarser search space. Combining the full
     /// breakout and fade baselines would give billions of agents, which do not
     /// fit in memory.
-    ///
-    /// Breakout `4 * 4 * 5 * 10 = 800` times fade `10 * 10 * 10 = 1000` gives
-    /// `800000` agents. The end value of every `GridAxis` is inclusive.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            breakout_earliest_entry: (1..=4).collect(),
-            breakout_latest_entry: (20..=26).step_by(2).collect(),
-            breakout_stop_loss_risk_factor: GridAxis::new("0.5", "1.5", "0.25")?,
-            breakout_risk_reward_ratio: GridAxis::new("0.25", "2.5", "0.25")?,
-            fade_wait_duration: (5..=23).step_by(2).collect(),
-            fade_take_profit_risk_factor: GridAxis::new("0.5", "2.75", "0.25")?,
-            fade_risk_reward_ratio: GridAxis::new("0.1", "1.0", "0.1")?,
+            breakout_earliest_entry: vec![5, 10, 15],
+            breakout_latest_entry: vec![20, 35, 50],
+            breakout_stop_loss_risk_factor: GridAxis::new("0.7", "1.1", "0.4")?,
+            breakout_risk_reward_ratio: GridAxis::new("0.4", "1.0", "0.3")?,
+            fade_wait_duration: vec![7, 8, 9],
+            fade_take_profit_risk_factor: GridAxis::new("1.2", "3.0", "0.9")?,
+            fade_risk_reward_ratio: GridAxis::new("0.2", "0.6", "0.2")?,
         })
     }
 
@@ -215,6 +215,7 @@ impl NfpHybridGrid {
         .map(
             |(uid, (earliest, latest, slrf, breakout_rrr, wait, tprf, fade_rrr))| {
                 let breakout = NfpBreakout::new()
+                    .with_period(BREAKOUT_PERIOD)
                     .with_earliest_entry_candle(Duration::minutes(earliest))
                     .with_latest_entry_candle(Duration::minutes(latest))
                     .with_stop_loss_risk_factor(slrf)

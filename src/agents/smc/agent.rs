@@ -487,12 +487,10 @@ pub struct FvgAgentGrid {
 }
 
 impl FvgAgentGrid {
-    /// `5 * 5 * 4 * 5 = 500` combinations. The daily timeout hour and the
-    /// trade quantity are not swept.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
             zig_zag_bars: (1..=5).collect(),
-            entry_fraction: GridAxis::new("0.0", "1.0", "0.25")?,
+            entry_fraction: GridAxis::new("0.0", "1.0", "0.1")?,
             sl_bars_before_gap: (2..=5).collect(),
             sl_tick_buffer: vec![0, 1, 2, 5, 10],
         })

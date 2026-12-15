@@ -254,11 +254,11 @@ pub struct MeanReversionAgentGrid {
 impl MeanReversionAgentGrid {
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            streak_days: (2..=5).collect(),
-            range_lookback: (3..=12).collect(),
-            sma_period: (10..=200).step_by(10).collect(),
-            atr_period: (5..=30).step_by(5).collect(),
-            atr_mult: GridAxis::new("0.0", "1.0", "0.05")?,
+            streak_days: (2..=4).collect(),
+            range_lookback: vec![3, 5, 7, 10],
+            sma_period: vec![20, 50, 100, 150, 200],
+            atr_period: vec![7, 14, 21],
+            atr_mult: GridAxis::new("0.0", "0.6", "0.1")?,
         })
     }
 

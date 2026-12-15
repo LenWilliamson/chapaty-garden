@@ -162,6 +162,16 @@ impl NfpBreakout {
         self.ohlcv_id
     }
 
+    pub fn with_period(self, period: Period) -> Self {
+        Self {
+            ohlcv_id: OhlcvId {
+                period,
+                ..self.ohlcv_id
+            },
+            ..self
+        }
+    }
+
     pub fn with_earliest_entry_candle(self, duration: Duration) -> Self {
         Self {
             earliest_entry: duration,
@@ -384,20 +394,19 @@ impl StopLossTarget {
 // ================================================================================================
 
 pub struct NfpBreakoutGrid {
-    earliest_entry: (Duration, Duration),
-    latest_entry: (Duration, Duration),
+    earliest_entry: Vec<i64>,
+    latest_entry: Vec<i64>,
     stop_loss_risk_factor: GridAxis,
     risk_reward_ratio: GridAxis,
 }
 
 impl NfpBreakoutGrid {
-    /// Creates a grid generator with a default "Baseline" search space.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            earliest_entry: (Duration::minutes(7), Duration::minutes(10)),
-            latest_entry: (Duration::minutes(20), Duration::minutes(30)),
-            stop_loss_risk_factor: GridAxis::new("0.5", "1.5", "0.1")?,
-            risk_reward_ratio: GridAxis::new("0.1", "2.6", "0.1")?,
+            earliest_entry: (7..=12).collect(),
+            latest_entry: (20..=50).step_by(5).collect(),
+            stop_loss_risk_factor: GridAxis::new("0.5", "1.3", "0.2")?,
+            risk_reward_ratio: GridAxis::new("0.4", "1.0", "0.1")?,
         })
     }
 
@@ -406,18 +415,19 @@ impl NfpBreakoutGrid {
         reason = "risk_reward_ratio grid axis is always > 0.0 by construction"
     )]
     pub fn build(self) -> Vec<(usize, NfpBreakout)> {
-        let (start_earliest, end_earliest) = self.earliest_entry;
-        let (start_latest, end_latest) = self.latest_entry;
-
         // === Generate Axes ===
         let stop_loss_risk_factors = self.stop_loss_risk_factor.generate();
         let risk_reward_ratios = self.risk_reward_ratio.generate();
 
-        let earliest_entries = (start_earliest.num_minutes()..end_earliest.num_minutes())
+        let earliest_entries = self
+            .earliest_entry
+            .into_iter()
             .map(Duration::minutes)
             .collect::<Vec<_>>();
 
-        let latest_entries = (start_latest.num_minutes()..end_latest.num_minutes())
+        let latest_entries = self
+            .latest_entry
+            .into_iter()
             .map(Duration::minutes)
             .collect::<Vec<_>>();
 
