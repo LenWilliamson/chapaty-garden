@@ -394,8 +394,8 @@ impl NfpBreakoutGrid {
     /// Creates a grid generator with a default "Baseline" search space.
     pub fn baseline() -> ChapatyResult<Self> {
         Ok(Self {
-            earliest_entry: (Duration::minutes(1), Duration::minutes(6)),
-            latest_entry: (Duration::minutes(20), Duration::minutes(28)),
+            earliest_entry: (Duration::minutes(7), Duration::minutes(10)),
+            latest_entry: (Duration::minutes(20), Duration::minutes(30)),
             stop_loss_risk_factor: GridAxis::new("0.5", "1.5", "0.1")?,
             risk_reward_ratio: GridAxis::new("0.1", "2.6", "0.1")?,
         })
