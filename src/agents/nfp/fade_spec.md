@@ -12,12 +12,12 @@
 ## 3. Observation Inputs
 
 - **Time:** `obs.market_view.current_timestamp()` to test whether `wait_duration` has elapsed since the release.
-- **Economic Calendar:** `NfpTracker::next_release` (in `nfp.rs`) to detect the triggering release and read its `timestamp`. It returns the newest event that is NFP (`news_type == "nfp"`), rated high, has all three values (`actual`, `forecast`, `previous`), and was not marked handled. The calendar may list an NFP date more than once, and this keeps the complete row. After a search without a hit, the tracker skips the search until another calendar event arrives.
-- **Market Data (news candle):** `obs.market_view.ohlcv().last_event(&ohlcv_id)`, kept only when `candle.open_timestamp == news_event.timestamp`, to derive the fade direction and the take-profit anchor.
+- **Economic Calendar:** `NfpTracker` (an `EventTracker` from the core, built in `nfp.rs`) to detect the triggering release and read its `timestamp`. It returns the newest new event that is NFP (`news_type == "nfp"`), rated high, and has all three values (`actual`, `forecast`, `previous`). The calendar may list an NFP date more than once, and this keeps the complete row. Each release is handed out once.
+- **Market Data (news candle):** `obs.market_view.find_candle(&ohlcv_id, news_time)`, the candle that contains the release time, to derive the fade direction and the take-profit anchor.
 - **Market Data (entry price):** `obs.market_view.try_resolved_close_price(ohlcv_id.symbol)` to price the stop-loss and submit the order.
 - **Portfolio State:** `obs.states.any_active_trade_for_agent(&self.identifier())` to enforce at-most-one open position.
 
-State: `NfpPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus an `NfpTracker`. Its `mark_handled(release)` is an **idempotency check**: the newest NFP release stays the newest until the next NFP date, so the tracker remembers which one was handled and never offers it again.
+State: `NfpPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus an `NfpTracker`. The tracker hands out each release only once, so a release can never be traded twice. The agent keeps the release in `PostNews` until the news candle is available.
 
 ## 4. Entry Logic
 
@@ -30,7 +30,7 @@ if phase == AwaitingNews and an unhandled NFP release is present:
     capture news_candle = the OHLCV candle whose open == news.timestamp
     phase = PostNews { news_time, news_candle }
 
-# Require a resolved news candle, else revert to AwaitingNews (retry the fetch)
+# Require a resolved news candle, else wait in PostNews and look again next step
 if phase != PostNews with a Some(news_candle):
     phase = AwaitingNews; no_op
 
@@ -39,12 +39,10 @@ if now < news_time + wait_duration:             no_op        # still waiting
 # Direction FADES the news candle body:
 #   Bearish body -> Long, Bullish body -> Short, Doji -> abort
 if news_candle is a Doji:
-    mark_handled(news_time)          # never retry this release
     phase = AwaitingNews; no_op
 
 entry = current resolved close
 submit a market OpenCmd (entry_price = None) with the computed TP & SL
-mark_handled(news_time)
 phase = AwaitingNews
 ```
 

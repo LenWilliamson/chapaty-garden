@@ -5,7 +5,7 @@ use itertools::iproduct;
 use serde::Serialize;
 use serde_with::{DurationSeconds, serde_as};
 
-use crate::agents::nfp::{NfpPhase, NfpTracker};
+use crate::agents::nfp::{NfpPhase, NfpTracker, nfp_tracker};
 
 /// Follows the move after each Non-Farm Payrolls (NFP) release: enters in the
 /// direction of the news candle once price breaks out of its range. Other
@@ -13,8 +13,6 @@ use crate::agents::nfp::{NfpPhase, NfpTracker};
 #[serde_as]
 #[derive(Debug, Clone, Serialize)]
 pub struct NfpBreakout {
-    #[serde(skip)]
-    economic_cal_id: EconomicCalendarId,
     #[serde(skip)]
     ohlcv_id: OhlcvId,
     /// Earliest allowed entry time after the news event.
@@ -119,7 +117,7 @@ pub struct NfpBreakout {
     #[serde(skip)]
     trade_counter: i64,
 
-    /// Remembers which NFP release was handled, so none is traded twice.
+    /// Hands out each NFP release once, so none is traded twice.
     #[serde(skip)]
     nfp_tracker: NfpTracker,
 
@@ -143,7 +141,6 @@ impl NfpBreakout {
     #[expect(clippy::expect_used, reason = "the literal is a valid agent name")]
     pub fn new() -> Self {
         Self {
-            economic_cal_id: economic_cal_id(),
             ohlcv_id: ohlcv_id(),
             earliest_entry: Duration::seconds(480),
             latest_entry: Duration::seconds(3000),
@@ -151,7 +148,7 @@ impl NfpBreakout {
             risk_reward_ratio: 0.726,
             phase: NfpPhase::default(),
             trade_counter: 0,
-            nfp_tracker: NfpTracker::default(),
+            nfp_tracker: nfp_tracker(economic_cal_id()),
             agent_id: AgentIdentifier::Custom(
                 AgentName::new("NfpBreakout").expect("the literal is a valid agent name"),
             ),
@@ -250,11 +247,10 @@ impl Agent for NfpBreakout {
     fn reset(&mut self) {
         self.phase = NfpPhase::AwaitingNews;
         self.trade_counter = 0;
-        self.nfp_tracker = NfpTracker::default();
+        self.nfp_tracker.reset();
     }
 
     fn act(&mut self, obs: Observation) -> ChapatyResult<Actions> {
-        let economic_cal_id = self.economic_cal_id;
         let ohlcv_id = self.ohlcv_id;
 
         let current_time = obs.market_view.current_timestamp();
@@ -265,20 +261,7 @@ impl Agent for NfpBreakout {
         }
 
         // === 1. Update phase ===
-        if self.phase.is_awaiting_news()
-            && let Some(news_event) = self.nfp_tracker.next_release(&obs, economic_cal_id)
-        {
-            let news_candle_candidate = obs
-                .market_view
-                .ohlcv()
-                .last_event(&ohlcv_id)
-                .filter(|candle| candle.open_timestamp == news_event.timestamp)
-                .copied();
-            self.phase = NfpPhase::PostNews {
-                news_time: news_event.timestamp,
-                news_candle: news_candle_candidate,
-            };
-        }
+        self.phase.update(&mut self.nfp_tracker, &obs, ohlcv_id);
 
         // === 2. Decide action ==
         let NfpPhase::PostNews {
@@ -286,7 +269,6 @@ impl Agent for NfpBreakout {
             news_candle: Some(candle),
         } = self.phase
         else {
-            self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
 
@@ -296,7 +278,6 @@ impl Agent for NfpBreakout {
             return Ok(Actions::no_op());
         }
         if time_since_news > self.latest_entry {
-            self.nfp_tracker.mark_handled(news_time);
             self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         }
@@ -311,7 +292,6 @@ impl Agent for NfpBreakout {
         }
 
         let Some(sl_target) = self.stop_loss_target(&candle) else {
-            self.nfp_tracker.mark_handled(news_time);
             self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         };
@@ -341,7 +321,6 @@ impl Agent for NfpBreakout {
             take_profit: Some(sl_target.take_profit_price(entry_price, self.risk_reward_ratio)),
         };
 
-        self.nfp_tracker.mark_handled(news_time);
         self.phase = NfpPhase::AwaitingNews;
 
         let market_id: MarketId = ohlcv_id.into();
