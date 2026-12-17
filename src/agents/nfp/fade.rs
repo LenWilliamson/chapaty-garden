@@ -7,6 +7,10 @@ use serde_with::{DurationSeconds, serde_as};
 
 use crate::agents::nfp::{NfpPhase, NfpTracker, nfp_tracker};
 
+/// Time after the news release in which the fade may still enter. Later, the
+/// release is dropped.
+const ENTRY_DEADLINE: Duration = Duration::minutes(30);
+
 /// Fades the move after each Non-Farm Payrolls (NFP) release: enters against
 /// the news candle and targets part of the reversal. Other releases are
 /// ignored.
@@ -234,7 +238,6 @@ impl Agent for NfpFade {
     fn reset(&mut self) {
         self.phase = NfpPhase::AwaitingNews;
         self.trade_counter = 0;
-        self.nfp_tracker.reset();
     }
 
     fn act(&mut self, obs: Observation) -> ChapatyResult<Actions> {
@@ -260,6 +263,12 @@ impl Agent for NfpFade {
 
         // Check Wait Duration
         if current_time < news_time + self.wait_duration {
+            return Ok(Actions::no_op());
+        }
+
+        // The entry window is over: drop the release instead of trading late.
+        if current_time > news_time + ENTRY_DEADLINE {
+            self.phase = NfpPhase::AwaitingNews;
             return Ok(Actions::no_op());
         }
 

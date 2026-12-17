@@ -76,8 +76,8 @@ Whenever any one of this agent's positions closes with a loss (`StopLoss` or `Mi
 | `rsi_length`        | `u16` |   `5`    | How many candles the OBV RSI smoothing covers.                        | `{3, 4, 5, 6, 7, 8}`                        | `{4, 5, 6}`                     |
 | `rsi_lower`         | `f64` |  `30.0`  | OBV RSI has to be at or under this for a long signal.                 | `{20.0, 25.0, 30.0, 35.0}`                  | `{30.0}`                        |
 | `rsi_upper`         | `f64` |  `70.0`  | OBV RSI has to be at or over this for a short signal.                 | `{65.0, 70.0, 75.0, 80.0}`                  | `{70.0}`                        |
-| `stop_loss_pct`     | `f64` | `0.006`  | Stop loss distance from entry, as a fraction (`0.006` is 0.6%).       | `{0.003, 0.004, 0.005, 0.006, 0.008, 0.01}` | `{0.004, 0.006, 0.008}`         |
-| `take_profit_pct`   | `f64` | `0.006`  | Take profit distance from entry, as a fraction.                       | `{0.003, 0.004, 0.005, 0.006, 0.008, 0.01}` | `{0.004, 0.006, 0.008}`         |
+| `stop_loss_pct`     | `f64` | `0.006`  | Stop loss distance from entry, as a fraction (`0.006` is 0.6%).       | `{0.003, 0.004, 0.005, 0.006, 0.008, 0.01}` | `{0.006, 0.008}`                |
+| `take_profit_pct`   | `f64` | `0.006`  | Take profit distance from entry, as a fraction.                       | `{0.003, 0.004, 0.005, 0.006, 0.008, 0.01}` | `{0.004, 0.006}`                |
 | `max_pyramid`       | `u8`  |   `3`    | Most positions allowed open on the same side at once.                 | `{1, 2, 3}`                                 | `{1, 3}`                        |
 | `cooldown_bars`     | `u32` |   `10`   | Candles to block new entries for, after the exit candle of a loss.    | `{5, 10, 15, 20}`                           | `{10}`                          |
 | `position_size_usd` | `f64` | `1000.0` | Notional size in USD per position, turned into a BTC amount at entry. | `{500.0, 1000.0, 1500.0, 2000.0}`           | not swept, fixed at the default |

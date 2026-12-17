@@ -17,7 +17,7 @@
 - **Market Data (entry price):** `obs.market_view.try_resolved_close_price(ohlcv_id.symbol)` to price the stop-loss and submit the order.
 - **Portfolio State:** `obs.states.any_active_trade_for_agent(&self.identifier())` to enforce at-most-one open position.
 
-State: `NfpPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus an `NfpTracker`. The tracker hands out each release only once, so a release can never be traded twice. The agent keeps the release in `PostNews` until the news candle is available.
+State: `NfpPhase` (`AwaitingNews` -> `PostNews { news_time, news_candle }`) plus an `NfpTracker`. The tracker hands out each release only once, so a release can never be traded twice. The agent keeps the release in `PostNews` until the news candle is available. A new tracker also hands out the newest release already in the history once; the 30-minute entry deadline drops it as too late.
 
 ## 4. Entry Logic
 
@@ -35,6 +35,7 @@ if phase != PostNews with a Some(news_candle):
     phase = AwaitingNews; no_op
 
 if now < news_time + wait_duration:             no_op        # still waiting
+if now > news_time + 30 minutes:                phase = AwaitingNews; no_op   # entry window expired
 
 # Direction FADES the news candle body:
 #   Bearish body -> Long, Bullish body -> Short, Doji -> abort

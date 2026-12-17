@@ -247,7 +247,6 @@ impl Agent for NfpBreakout {
     fn reset(&mut self) {
         self.phase = NfpPhase::AwaitingNews;
         self.trade_counter = 0;
-        self.nfp_tracker.reset();
     }
 
     fn act(&mut self, obs: Observation) -> ChapatyResult<Actions> {
