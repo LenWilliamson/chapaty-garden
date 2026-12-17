@@ -619,8 +619,8 @@ impl ScalpingAgentGrid {
             rsi_length: vec![4, 5, 6],
             rsi_lower: GridAxis::new("30", "30", "5")?,
             rsi_upper: GridAxis::new("70", "70", "5")?,
-            stop_loss_pct: GridAxis::new("0.004", "0.008", "0.002")?,
-            take_profit_pct: GridAxis::new("0.004", "0.008", "0.002")?,
+            stop_loss_pct: GridAxis::new("0.006", "0.008", "0.002")?,
+            take_profit_pct: GridAxis::new("0.004", "0.006", "0.002")?,
             max_pyramid: vec![1, 3],
             cooldown_bars: vec![10],
         })
