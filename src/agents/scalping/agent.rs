@@ -181,7 +181,7 @@ impl ScalpingAgent {
             trade_counter: 0,
             last_processed_ts: None,
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("ScalpingAgent").expect("the literal is a valid agent name"),
+                AgentName::new("VWAP Scalper").expect("the literal is a valid agent name"),
             ),
         }
     }

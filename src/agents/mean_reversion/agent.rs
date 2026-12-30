@@ -64,7 +64,8 @@ impl MeanReversionAgent {
             trade_counter: 0,
             last_processed_ts: None,
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("MeanReversionAgent").expect("the literal is a valid agent name"),
+                AgentName::new("Mean Reversion on Bitcoin")
+                    .expect("the literal is a valid agent name"),
             ),
         }
     }

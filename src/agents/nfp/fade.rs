@@ -158,7 +158,7 @@ impl NfpFade {
             trade_counter: 0,
             nfp_tracker: nfp_tracker(economic_cal_id()),
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("NfpFade").expect("the literal is a valid agent name"),
+                AgentName::new("NFP News (Fade)").expect("the literal is a valid agent name"),
             ),
         }
     }

@@ -150,7 +150,7 @@ impl NfpBreakout {
             trade_counter: 0,
             nfp_tracker: nfp_tracker(economic_cal_id()),
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("NfpBreakout").expect("the literal is a valid agent name"),
+                AgentName::new("NFP News (Breakout)").expect("the literal is a valid agent name"),
             ),
         }
     }

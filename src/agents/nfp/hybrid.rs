@@ -81,7 +81,7 @@ impl NfpHybrid {
             breakout: NfpBreakout::new().with_period(BREAKOUT_PERIOD),
             fade: NfpFade::new(),
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("NfpHybrid").expect("the literal is a valid agent name"),
+                AgentName::new("NFP News (Hybrid)").expect("the literal is a valid agent name"),
             ),
         }
     }

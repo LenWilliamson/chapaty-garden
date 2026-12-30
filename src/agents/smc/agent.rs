@@ -141,7 +141,7 @@ impl FvgAgent {
             next_berlin_midnight_utc: None,
             trade_counter: 0,
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("FvgAgent").expect("the literal is a valid agent name"),
+                AgentName::new("Fair Value Gap").expect("the literal is a valid agent name"),
             ),
         }
     }

@@ -75,7 +75,7 @@ impl UsOpenReversalAgent {
             daily_phase: DailyPhase::default(),
             trade_counter: 0,
             agent_id: AgentIdentifier::Custom(
-                AgentName::new("UsOpenReversal").expect("the literal is a valid agent name"),
+                AgentName::new("US Open Reversal").expect("the literal is a valid agent name"),
             ),
         }
     }
